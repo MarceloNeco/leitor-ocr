@@ -168,11 +168,14 @@
         const area = (xb - xa) * (yb - ya);
         const mean = (integ[yb * (W + 1) + xb] - integ[ya * (W + 1) + xb] - integ[yb * (W + 1) + xa] + integ[ya * (W + 1) + xa]) / area;
         const v = g[y * W + x];
-        if (binarize) {
+        if (binarize === true) {
           g[y * W + x] = v < mean * (1 - T) ? 0 : 255;
         } else {
           const ratio = v / (mean + 1);
-          g[y * W + x] = ratio >= 1 ? 255 : Math.round(255 * ratio * ratio);
+          // 'faixa': contraste forte (o cinza entre 55% e 88% do papel esticado de preto a branco),
+          // para a impressão clara ou o papel amassado, em que a curva suave deixa a letra cinza
+          g[y * W + x] = binarize === 'faixa' ? Math.round(255 * Math.min(1, Math.max(0, (ratio - 0.55) / 0.33)))
+            : ratio >= 1 ? 255 : Math.round(255 * ratio * ratio);
         }
       }
     }
@@ -389,7 +392,23 @@
     kept = kept.flatMap(separar);
 
     // Letters on a grid (same small size, so the cells line up with the blobs)
-    const { count, gw, gh, CELL } = letterGrid(small, SMALL);
+    const grade = letterGrid(small, SMALL), { gw, gh, CELL } = grade;
+    let count = grade.count;
+    // As letras em cima de um papel: na hora de cortar um bloco em dois papéis, as marcas da mesa em
+    // volta (os pontinhos de um granito, o veio da madeira) não contam. "Em cima do papel" é entre o
+    // primeiro e o último ponto claro do bloco em cada linha (a tinta e as faixas cinzas do próprio
+    // papel ficam dentro); vale a célula com ao menos um terço dos pontos aí
+    const sobreOPapel = b => {
+      const m = new Uint16Array(grade.count.length), c = { x0: Math.floor(b.x0 / CELL), y0: Math.floor(b.y0 / CELL), x1: Math.floor(b.x1 / CELL), y1: Math.floor(b.y1 / CELL) };
+      const de = new Int32Array(sh).fill(sw), ate = new Int32Array(sh).fill(-1);
+      for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) if (rotulo[y * sw + x] === b.id) { if (x < de[y]) de[y] = x; if (x > ate[y]) ate[y] = x; }
+      for (let gy = c.y0; gy <= c.y1; gy++) for (let gx = c.x0; gx <= c.x1; gx++) {
+        let dentro = 0, n = 0;
+        for (let y = gy * CELL; y < Math.min(sh, (gy + 1) * CELL); y++) for (let x = gx * CELL; x < Math.min(sw, (gx + 1) * CELL); x++) { n++; if (x >= de[y] && x <= ate[y]) dentro++; }
+        if (n && dentro >= n / 3) m[gy * gw + gx] = grade.count[gy * gw + gx];
+      }
+      return m;
+    };
     const toCells = b => ({ x0: Math.floor(b.x0 / CELL), y0: Math.floor(b.y0 / CELL), x1: Math.floor(b.x1 / CELL), y1: Math.floor(b.y1 / CELL) });
     const letters = c => { let n = 0; for (let y = c.y0; y <= c.y1; y++) for (let x = c.x0; x <= c.x1; x++) n += count[y * gw + x] || 0; return n; };
     const rows = c => { let n = 0; for (let y = c.y0; y <= c.y1; y++) { let m = 0; for (let x = c.x0; x <= c.x1; x++) if ((count[y * gw + x] || 0) >= 2) m++; if (m >= 2) n++; } return n; };
@@ -427,13 +446,30 @@
       return [...cut({ x0: t.x0, y0: t.y0, x1: t.x1, y1: a - 1 }, depth + 1), ...cut({ x0: t.x0, y0: b + 1, x1: t.x1, y1: t.y1 }, depth + 1)];
     };
 
+    // Canhoto pequeno de impressão clara: na cópia de 700 pontos as letras dele somem. Um bloco claro
+    // e compacto que não mostrou texto é olhado de novo sozinho, no tamanho dele
+    const textoDePerto = b => {
+      if (b.fill < 0.6 || b.frac > 0.05) return false;
+      const g2 = letterGrid(cropBox(img, { cx: Math.round(b.x0 / k), cy: Math.round(b.y0 / k), cw: Math.round((b.x1 - b.x0 + 1) / k), ch: Math.round((b.y1 - b.y0 + 1) / k) }), 400);
+      let letras = 0, linhas = 0, colunas = 0;
+      for (let y = 0; y < g2.gh; y++) { let m = 0; for (let x = 0; x < g2.gw; x++) { const n = g2.count[y * g2.gw + x] || 0; letras += n; if (n >= 2) m++; } if (m >= 2) linhas++; }
+      for (let x = 0; x < g2.gw; x++) { let m = 0; for (let y = 0; y < g2.gh; y++) if ((g2.count[y * g2.gw + x] || 0) >= 2) m++; if (m >= 2) colunas++; }
+      return letras >= 30 && (linhas >= 4 || colunas >= 4);
+    };
     const boxes = [];
     kept.forEach(b => {
       const c = toCells(b);
-      if (!hasText(c)) return;
+      if (!hasText(c) && !textoDePerto(b)) return;
+      if (b.fill < 0.85) count = sobreOPapel(b);
       const parts = (b.fill >= 0.85 ? [] : cut(c, 0)).filter(hasText);   // one neat paper is never cut
+      count = grade.count;
+      // um trecho só com texto, e três vezes menor que o bloco claro: o bloco é a mesa clara (ou uma
+      // faixa de luz) com um papel em cima; a caixa é a do trecho, não a do bloco
+      const caixaDe = t => ({ x0: t.x0 * CELL - CELL, y0: t.y0 * CELL - CELL, x1: (t.x1 + 2) * CELL, y1: (t.y1 + 2) * CELL, de: b.id });
+      const areaDe = q => (q.x1 - q.x0) * (q.y1 - q.y0);
+      if (parts.length === 1 && 3 * areaDe(caixaDe(parts[0])) < (b.x1 - b.x0 + 1) * (b.y1 - b.y0 + 1)) { boxes.push(caixaDe(parts[0])); return; }
       if (parts.length <= 1) { boxes.push({ x0: b.x0, y0: b.y0, x1: b.x1 + 1, y1: b.y1 + 1, de: b.id }); return; }
-      parts.forEach(t => boxes.push({ x0: t.x0 * CELL - CELL, y0: t.y0 * CELL - CELL, x1: (t.x1 + 2) * CELL, y1: (t.y1 + 2) * CELL, de: b.id }));
+      parts.forEach(t => boxes.push(caixaDe(t)));
     });
     // Dark bands printed across a bill split its paper into stacked strips: glue back
     // pieces that nearly touch and line up on both sides
@@ -464,6 +500,14 @@
       return { cx: Math.round(bx0 / k), cy: Math.round(by0 / k), cw: Math.round((bx1 - bx0) / k), ch: Math.round((by1 - by0) / k) };
     });
     out.sort((a, b) => (Math.abs(a.cy - b.cy) < 0.15 * h0 ? a.cx - b.cx : a.cy - b.cy));
+    // Um papel grande e, só na borda da foto, pedaços de outros papéis cortados pelo enquadramento:
+    // é a foto de um papel só (não pergunta "ler separados?" nem lê os pedaços); o papel é lido pelo
+    // recorte dele ("sozinho"), como era quando a pessoa respondia "ler separados"
+    if (out.length >= 2) {
+      const area = b => b.cw * b.ch, maior = out.reduce((m, b) => (area(b) > area(m) ? b : m));
+      const naBorda = b => b.cx <= 0.01 * w0 || b.cy <= 0.01 * h0 || b.cx + b.cw >= 0.99 * w0 || b.cy + b.ch >= 0.99 * h0;
+      if (area(maior) >= 0.4 * w0 * h0 && out.every(b => b === maior || (naBorda(b) && area(b) < 0.15 * area(maior)))) return [Object.assign(maior, { sozinho: true })];
+    }
     return out;
   }
 
@@ -775,10 +819,10 @@
     // recognizes: a paper of no known type is also tried the other way up.
     let region = null;
     const nonsense = tipoPedido === 'auto' && goodWords(readings[0]) < 40 && detectDocType(readings) === 'livre';
+    const near = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180) < 6;
     if (goodWords(readings[0]) < 8 || nonsense) {
       aviso(label + 'Procurando a posição certa...');
       let best = null;
-      const near = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180) < 6;
       const probes = (nonsense ? [base + 180, base] : [base, base + 180]).concat([base + 90, base - 90, medida, medida + 180, rotation, rotation + 90, rotation + 180, rotation + 270])
         .filter((r, i, all) => all.findIndex(q => near(q, r)) === i);
       const probing = Date.now();
@@ -812,21 +856,44 @@
     // two readings, and so does a type whose reader takes transactions out
     // of the text (notification screenshot); free text stops at the first.
     const done = p => readings.some(r => r.rot === p[0] && r.bin === p[1] && r.size === p[2]);
-    const passes = [[rotation, false, 1000, null], [base, false, 1400, region], [base, true, 1000, region]].filter(p => !done(p));
+    // A última, de contraste forte ('faixa'), só é feita se as outras não fecharam o valor. É uma só,
+    // de propósito: sozinha não fecha valor nenhum, só confirma o que outra leitura também leu
+    let passes = [[rotation, false, 1000, null], [base, false, 1400, region], [base, true, 1000, region], [base, 'faixa', 1000, region]].filter(p => !done(p));
     let next = 0;
     while (true) {
       tipo = tipoPedido === 'auto' ? detectDocType(readings, grandes) : tipoPedido;
       const def = L.tipo(tipo), wantsValue = def.vitais.includes('Valor');
-      if (!wantsValue && (readings.length >= 2 || (tipoPedido !== 'auto' && !def.itens))) break;
+      if (!wantsValue && (readings.length >= 2 || (tipoPedido !== 'auto' && !def.itens))) {
+        // Um papel recortado de uma foto com vários que não mostrou de que tipo é (canhoto de impressão
+        // clara): mais uma leitura, a de contraste forte, antes de desistir dele
+        if (tipoPedido === 'auto' && img.cutOut && tipo === 'livre' && readings.length >= 2 && !readings.some(r => r.bin === 'faixa')) {
+          aviso(label + 'Conferindo com outra leitura...');
+          readings.push(await read(base, 'faixa', 1000, region));
+          if (!grandes.length && querValor(detectDocType(readings))) grandes = await lerValorGrande(img, worker, base, region);
+          continue;
+        }
+        break;
+      }
       // valor fechado: só para depois de uma leitura em preto e branco. Duas leituras da mesma imagem
       // em tamanhos diferentes erram juntas (o "0" de miolo cheio lido "8": 34,08 num canhoto de
       // 34,00); a em preto e branco, quando lê outro dígito, deixa o valor em dúvida (decidirValor)
       if (wantsValue && decidirValor(readings, tipo, grandes).valor !== null
-        && (readings.some(r => r.bin) || !passes.slice(next).some(p => p[1]))) break;
+        && (readings.some(r => r.bin === true) || !passes.slice(next).some(p => p[1] === true))) break;
+      while (next < passes.length && done(passes[next])) next++;   // a de contraste forte pode já ter sido feita
       if (next >= passes.length) break;
       if (readings.length >= 2 && Date.now() - started > 20000) break;   // não prender a pessoa
       aviso(label + 'Conferindo com outra leitura...');
       readings.push(await read(...passes[next++]));
+      // A leitura "como fotografado" saiu muito melhor que as da posição medida (a inclinação foi
+      // medida errado e a primeira leitura, torta ou ao contrário, ainda passou por texto): as
+      // leituras que faltam, e o valor em letra grande, passam a ser nessa posição
+      const nova = readings[readings.length - 1], daBase = Math.max(...readings.filter(r => near(r.rot, base)).map(goodWords));
+      if (!near(nova.rot, base) && goodWords(nova) >= 30 && goodWords(nova) >= 2 * daBase) {
+        base = nova.rot; region = null;
+        passes = [[base, false, 1400, region], [base, true, 1000, region], [base, 'faixa', 1000, region]]; next = 0;
+        started = Date.now();   // a posição certa só apareceu agora: o limite de tempo conta daqui
+        if (querValor(detectDocType(readings, grandes))) grandes = await lerValorGrande(img, worker, base, region);
+      }
     }
 
     // The reader may ask for one more reading of a band of the paper, closer
@@ -860,7 +927,8 @@
       for (const src of fontes) {
         const boxes = src.boxes || [null];
         for (let i = 0; i < boxes.length; i++) {
-          const label = src.nome ? src.nome + (src.boxes ? ` · papel ${i + 1}` : '') : (src.boxes ? `Papel ${i + 1}` : '');
+          const varios = boxes.length > 1;   // um papel só recortado (sozinho) não ganha número
+          const label = src.nome ? src.nome + (varios ? ` · papel ${i + 1}` : '') : (varios ? `Papel ${i + 1}` : '');
           o.aviso(`Lendo ${label || 'o papel'}...`);
           const img = boxes[i] ? Object.assign(cropBox(src.img, boxes[i]), { cutOut: true }) : src.img;
           const paper = await readPaper(img, worker, o.rotacao, label ? label + ': ' : '', o.tipo, o.aviso);
