@@ -630,6 +630,18 @@ Fotos reais do dono, fora do repositório, com gabarito: 4 novas de 23/12 (duas 
 
 O que piorou, para ficar anotado: um pedaço de cupom que antes ficava vazio agora fica em dúvida com opções que não são o valor (o total de desconto, lido numa linha em que a palavra "desconto" não saiu); um canhoto que antes não era reconhecido agora mostra a data com um dígito trocado (fonte de pontinhos: "8" lido "6" nas três leituras). Nenhum valor errado. `testes/offline.js`: **101 de 101** (eram 97): o teste 19 desenha as três mesas de mentira (granito com pintas e um canhoto comprido, cupom com pedaços de papel na borda, canhoto pequeno de impressão clara numa foto de 3000 x 4000) e confere as regras de texto; rodado na 0.9.7, os quatro falham (caixa do canhoto comprido com 1306 de altura em vez de 374; 3 "papéis" e a pergunta na foto do cupom; 2 papéis em vez de 3 na foto grande; canhoto de letras faltando sem tipo, "VIA CLIENTE" torta como loja, desconto como opção de valor e a bandeira lida torta como grade de horários).
 
+Regressão nas fotos antigas, medida pelo chat principal do Leitor OCR depois da publicação (23/12/2026), por `Leitura.lerVarios`: 7 fotos guardadas no Drive (a mesa de 7 papéis de 02/11, as três de 18 e 19/11, e as de 20 e 22/11), 30 papéis, todas em 1500 x 2000.
+
+| Valor, por papel (7 fotos antigas) | 0.9.7 | 0.9.8 |
+|---|---|---|
+| Certo | 8 | 11 |
+| Em dúvida, com o valor certo entre as opções | 5 | 5 |
+| Em dúvida, sem o valor certo nas opções | 3 | 3 |
+| Vazio | 14 | 11 |
+| **Errado** | **0** | **0** |
+
+Nenhum valor firme piorou. Um caso novo ficou anotado: num canhoto que antes ficava vazio, a 0.9.8 oferece uma opção absurda (o valor certo com um milhar colado na frente); ver `PENDENCIAS.md` 8.
+
 ## Pendências conhecidas (ninguém pediu ainda)
 
 - **OS de oficina**: o modelo do carro pode sair com uma letra a mais colada pela foto; OS de duas páginas ainda não junta as páginas; a placa e o nome do cliente não viram campo, mas continuam no texto lido guardado no aparelho (esconder no texto, como o número do cartão); o canhoto dobrado no canto da OS conta como "papel" na pergunta "ler separados?".
