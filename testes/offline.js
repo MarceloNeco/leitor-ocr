@@ -82,6 +82,18 @@
 //    entram marcados; a opção "usar a IA sozinho" lê sem perguntar; saúde
 //    sempre pergunta; a cota esgotada vira aviso em linguagem simples; a
 //    chave do Claude vai com os cabeçalhos certos; apagar a chave tira tudo.
+// 19. Mesas com vários papéis (fotos de mentira, sem moldura, como as de verdade):
+//    granito escuro com pintas e três canhotos, um deles comprido e quase todo em
+//    branco (a caixa dele é a da parte escrita, e o valor sai); um cupom grande
+//    com pedaços de outros papéis cortados pela borda da foto (é um papel só:
+//    não pergunta "ler separados?" e lê pelo recorte dele); um canhoto pequeno de
+//    impressão clara ao lado de dois normais, numa foto grande (é achado e lido;
+//    o valor dele sai certo ou fica em dúvida com a opção certa, nunca errado).
+//    Regras de texto: canhoto com palavras lidas pela metade ("laraninha",
+//    "MASTERCARÇ", "AUTO X7K2QP") é reconhecido como cartão; a bandeira não
+//    vira grade de horários ("TERCA" dentro da palavra); total de promoção,
+//    de desconto e a linha da lei dos impostos nunca são o valor; "VIA CLIENTE"
+//    lida torta e "N.ESTAB." não viram nome de loja.
 // Também avisa se a versão do sw.js não bate com a do index.html.
 
 const fs = require('fs');
@@ -363,6 +375,33 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
     ${[['Nome no cartão', 'JOSE MODELO'], ['Número do cartão', '6362 9700 0045 7013'], ['Validade', '03/28'], ['Código de segurança (CVV)', '456']].map(([k, v]) => `<div style="padding:12px 0"><div style="font-size:13px;color:#999">${k}</div><div style="font-size:18px;font-weight:600">${v}</div></div>`).join('')}</div>`), 'print-lista.png');
   const doisGirados = await shot(`<div style="display:flex;gap:120px">${girado(slipGrande('40,00', 'BAR EXEMPLO LTDA', '12:30'), 180, 700)}${girado(slipGrande('25,50', 'PADARIA EXEMPLO', '12:41'), -90, 700)}</div>`, 'dois-girados.png');
   const printNota = await shot(telaAvisos(compra('60,25', 'MERCADO EXEMPLO', '14h07')), 'print-nota.png');
+  // mesas de mentira para o teste 19: sem a moldura do shot(), a mesa vai até a borda como numa foto de verdade
+  const mesa = async (inner, name) => {
+    await gen.setContent(`<body style="margin:0">${inner}</body>`);
+    const f = path.join(tmp, name); await (await gen.$('body > div')).screenshot({ path: f }); return f;
+  };
+  const papelMesa = (linhas, larg = 460, fonte = 24, cor = '#111', extra = '') => `<div style="width:${larg}px;padding:26px 24px;font:bold ${fonte}px monospace;color:${cor};background:#fff;line-height:1.5;${extra}">${linhas.join('<br>')}</div>`;
+  const em = (x, y, graus, inner) => `<div style="position:absolute;left:${x}px;top:${y}px;transform:rotate(${graus}deg)">${inner}</div>`;
+  const pintas = (w, h, n) => {   // as pintas claras de um granito, sempre nos mesmos lugares
+    let sem = 7, out = ''; const r = () => (sem = (sem * 1103515245 + 12345) % 2147483648) / 2147483648;
+    for (let i = 0; i < n; i++) { const c = 70 + Math.floor(r() * 110); out += `<circle cx="${Math.floor(r() * w)}" cy="${Math.floor(r() * h)}" r="${(1.5 + r() * 4).toFixed(1)}" fill="rgb(${c},${c},${c})"/>`; }
+    return `<svg width="${w}" height="${h}" style="position:absolute;left:0;top:0">${out}</svg>`;
+  };
+  const mesaGranito = await mesa(`<div style="width:1500px;height:2000px;background:#19191b;position:relative;overflow:hidden">${pintas(1500, 2000, 7000)}
+    <div style="position:absolute;left:600px;top:1330px;width:300px;height:420px;background:radial-gradient(closest-side,rgba(255,255,255,.55),rgba(255,255,255,0))"></div>
+    ${em(150, 330, -86, papelMesa(['MERCADO PAGAMENTO', 'VIA CLIENTE', 'CREDITO MASTER 1234', 'LOJA EXEMPLO LTDA', '05/10/2026 09:15', 'TOTAL R$ 412,75', 'APROVADO AUT 123456'], 520))}
+    ${em(870, 480, 5, papelMesa(['VIA CLIENTE (1)', 'CREDITO A VISTA', 'VALOR R$ 57,34', 'MASTERCARD ****1234', 'AUT: K7M2PX', 'POSTO EXEMPLO LTDA', '06/10/2026 18:45'], 500, 24, '#111', 'height:1150px'))}
+    ${em(110, 1290, 180, papelMesa(['REDE EXEMPLO', 'VIA CLIENTE', '07/10/2026 11:25', 'MASTERCARD ****1234', 'CONVENIENCIA EXEMPLO', 'CREDITO', 'VALOR R$ 31,45', 'AUT 654321'], 520))}</div>`, 'mesa-granito.png');
+  const mesaBorda = await mesa(`<div style="width:1200px;height:1600px;background:#cfc4b0;position:relative;overflow:hidden">
+    ${em(250, 120, 2, papelMesa(['MERCADO EXEMPLO LTDA', 'CNPJ 12.345.678/0001-95', 'CUPOM FISCAL ELETRONICO'].concat(Array.from({ length: 22 }, (_, i) => `00${i + 1} PRODUTO EXEMPLO ${i + 1} 1 UN ${3 + i},00`))
+      .concat(['VALOR A PAGAR R$ 74,25', 'CARTAO DE CREDITO 74,25', '10/11/2026 12:30:15']), 640, 22))}
+    ${em(-250, 260, 0, papelMesa(['OUTRA LOJA EXEMPLO', 'VIA CLIENTE', 'CREDITO A VISTA', 'VALOR R$ 55,00', 'MASTERCARD ****1234', '09/11/2026 18:02', 'AUT 111222', 'NSU 000456'], 380, 20, '#111', 'text-align:right'))}
+    ${em(720, 1370, 0, papelMesa(['PADARIA EXEMPLO', 'VIA CLIENTE', 'DEBITO A VISTA', 'VALOR R$ 12,00', 'ELO ****5678', '08/11/2026 07:45'], 380, 20))}</div>`, 'mesa-borda.png');
+  const mesaClara = await mesa(`<div style="width:3000px;height:4000px;background:#b89b74;position:relative;overflow:hidden">
+    ${em(300, 380, 3, `<div style="zoom:2">${papelMesa(['PADARIA EXEMPLO', 'VIA CLIENTE', 'CREDITO A VISTA', 'VALOR R$ 37,50', 'MASTERCARD ****1234', '10/11/2026 08:15', 'AUT A1B2C3'], 560, 30)}</div>`)}
+    ${em(1650, 520, -4, `<div style="zoom:2">${papelMesa(['FARMACIA FICTICIA', 'VIA CLIENTE', 'DEBITO A VISTA', 'VALOR R$ 89,90', 'ELO ****5678', '12/11/2026 11:05', 'AUT Q1W2E3'], 560, 30)}</div>`)}
+    ${em(1250, 2600, 9, papelMesa(['VIA CLIENTE (1)', 'laranjinha 14/10/2026 13H25', 'CREDITO A VISTA R$142,35', 'MASTERCARD ****1234 AUTO:AB12CD', 'LOJA EXEMPLO LTDA SAO PAULO/SP', 'AID: A0000000041010', 'N.ESTAB. 000000001234567', 'OBRIGADO E VOLTE SEMPRE'],
+      400, 15, '#999', 'padding:40px 16px;line-height:1.5'))}</div>`, 'mesa-clara.png');
   const printUm = await shot(`<div style="width:520px;padding:24px;border-radius:18px;background:#fff;font:22px Arial;color:#111;line-height:1.4"><b>Banco Exemplo</b> · agora<br>`
     + '<b>Compra aprovada</b><br>Compra de R$ 37,50 aprovada em PADARIA EXEMPLO em 12/10, às 13h25. Cartão final 0001.</div>', 'print.png');
   // lojas de mentira "na Receita": com nome fantasia, sem nome fantasia, com atividade fora da tabela de categorias, e uma para a chave desligada
@@ -1202,6 +1241,50 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   const os3 = await send(page, [osFoto, canhotoOs], 'auto');
   check(os3.tabs.length === 2 && os3.values[0] === 'R$ 2.200,00' && os3.values[1] === 'R$ 2.200,00' && os3.fields[0]['Mesma compra'] === 'papel 2' && os3.fields[1]['Mesma compra'] === 'papel 1',
     `OS e o canhoto do cartão em fotos separadas, com datas diferentes (a OS é paga depois): ligados como a mesma compra (${os3.fields[0]['Mesma compra']}, ${os3.fields[1]['Mesma compra']})`);
+  await page.close();
+
+  // 19. Mesas com vários papéis: granito com pintas, pedaços de papel na borda, canhoto pequeno de impressão clara; regras de texto
+  const caixasDe = (pg, arquivo) => pg.evaluate(async b64 => {
+    const img = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.src = 'data:image/png;base64,' + b64; });
+    return (await Leitura.acharPapeis(img)).map(b => ({ cw: b.cw, ch: b.ch, sozinho: !!b.sozinho }));
+  }, fs.readFileSync(arquivo).toString('base64'));
+  page = await open();
+  const cxGranito = await caixasDe(page, mesaGranito);
+  const gr = await send(page, [mesaGranito], 'auto', true);
+  check(cxGranito.length === 3 && cxGranito[1].ch < 600 && gr.tabs.length === 3 && gr.values.join('|') === 'R$ 412,75|R$ 57,34|R$ 31,45',
+    `granito com pintas e reflexo: ${cxGranito.length} papéis (a caixa do canhoto comprido tem ${cxGranito[1] && cxGranito[1].ch} de altura, só a parte escrita de um papel de 1150); valores=${JSON.stringify(gr.values)}`);
+  await page.close();
+  page = await open();
+  await page.evaluate(() => {
+    window.__perguntou = 0; const d = document.getElementById('papersDialog');
+    new MutationObserver(() => { if (d.open) window.__perguntou++; }).observe(d, { attributes: true, attributeFilter: ['open'] });
+  });
+  const cxBorda = await caixasDe(page, mesaBorda);
+  const bd = await send(page, [mesaBorda], 'auto');
+  const iBorda = await page.evaluate(() => ({ perguntou: window.__perguntou, papeis: papers.length, recorte: !!papers[0].box }));
+  check(cxBorda.length === 1 && cxBorda[0].sozinho && iBorda.perguntou === 0 && iBorda.papeis === 1 && iBorda.recorte && bd.tabs.length <= 1 && bd.values[0] === 'R$ 74,25',
+    `um cupom e pedaços de outros papéis na borda da foto: ${cxBorda.length} papel, sem perguntar "ler separados?" (${iBorda.perguntou} perguntas), lido pelo recorte dele; Valor=${bd.values[0]}`);
+  await page.close();
+  page = await open();
+  const cxClara = await caixasDe(page, mesaClara);
+  const cl = await send(page, [mesaClara], 'auto', true);
+  const chipsClaro = cl.tabs.length === 3 ? (await page.click('#paperTabs .paper-tab:nth-child(3)'), await page.$$eval('.valor-chip', b => b.map(x => x.textContent.trim()))) : [];
+  check(cxClara.length === 3 && cl.tabs.length === 3 && cl.values[0] === 'R$ 37,50' && cl.values[1] === 'R$ 89,90'
+    && (cl.values[2] === 'R$ 142,35' || (cl.values[2] === '' && chipsClaro.some(c => c.includes('142,35')))),
+    `canhoto pequeno de impressão clara ao lado de dois normais, foto de 3000 x 4000: ${cxClara.length} papéis achados; valores=${JSON.stringify(cl.values)}${cl.values[2] ? '' : ' (em dúvida, opções ' + JSON.stringify(chipsClaro) + ')'}`);
+  const regras = await page.evaluate(() => {
+    const T = Leitura.texto, lida = text => ({ text, words: [], conf: 80, lines: text.split('\n').map(t => ({ text: t, conf: 90 })) });
+    const claro = 'VITA CLIENTE (1)\nlaraninha XY012345 14/10/2026 13H25\nCREDITO A VISTA R$23,45\nMASTERCARÇ ****1234 AUTO X7K2QP\nPOSTO EXEMPLO LTDA\nN.ESTAB.\n000000001234567 SAO PAULO/SP';
+    const bandeira = 'XX MASTERCARÇ ****1234 YY\nLOJA EXEMPLO';
+    const cupom = 'MERCADO EXEMPLO LTDA\nCUPOM FISCAL ELETRONICO\nVALOR A PAGAR R$ 57,20\nTOTAL PROMOCAO 4,15\nTotal de descon o no cartao R$ 4,15\nFed 12 141/2012): R$ 7,03';
+    const nums = (texto, tipo) => T.parseDocument(texto, tipo).candidatos.map(c => c.num);
+    return { tipoClaro: T.detectDocType([lida(claro)]), tipoBandeira: T.detectDocType([lida(bandeira), lida(bandeira), lida(bandeira)]), valoresClaro: nums(claro, 'cartao'),
+      loja: T.pickEstablishment([lida(claro)]), semLoja: T.pickEstablishment([lida('VITA CLIENTE (1)\nN.ESTAB.\nCREDITO A VISTA R$23,45')]),
+      cupom: nums(cupom, 'nfce'), cupomComoCartao: nums(cupom, 'cartao') };
+  });
+  check(regras.tipoClaro === 'cartao' && regras.valoresClaro.join() === '23.45' && regras.tipoBandeira === 'cartao' && regras.loja === 'POSTO EXEMPLO LTDA' && regras.semLoja === ''
+    && regras.cupom.join() === '57.2' && regras.cupomComoCartao.join() === '57.2',
+    `regras de texto: canhoto de palavras lidas pela metade é "${regras.tipoClaro}" com o valor ${JSON.stringify(regras.valoresClaro)} e a loja "${regras.loja}" ("VITA CLIENTE" e "N.ESTAB." não viram loja: "${regras.semLoja}"); só "MASTERCARÇ" em três leituras é "${regras.tipoBandeira}" (não grade de horários); promoção, desconto e lei dos impostos fora do valor: ${JSON.stringify(regras.cupom)}`);
   await page.close();
 
   check(external.size === 0, 'nenhum pedido para fora do app' + (external.size ? ': ' + [...external].join(', ') : ''));

@@ -100,7 +100,7 @@
       if (!f.img) continue;
       o.aviso('Procurando os papéis na foto...');
       const caixas = await L.acharPapeis(f.img);
-      f.boxes = caixas.length >= 2 ? caixas : null;
+      f.boxes = caixas.length >= 2 || (caixas.length === 1 && caixas[0].sozinho) ? caixas : null;
     }
     const papeis = await L.ler(fontes, { tipo: 'auto', aviso: o.aviso, progresso: o.progresso });
     if (L.relacionar) L.relacionar(papeis);

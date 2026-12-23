@@ -302,6 +302,8 @@ Desde a 0.9.6: um "papel" do qual nada foi lido (sem valor, opções, data, hora
 
 Como acha os papéis (0.9.5, `findPapers` em `leitura/foto.js`): a foto reduzida a 700 pontos (antes 400); o papel pelo "quão branco" é cada ponto (o menor dos três canais), não pelo claro e escuro (papel branco em mesa bege clara virava uma mancha só com a mesa); um papel só é descartado como "mancha dentro de outro" quando está cercado por ele, não só dentro do retângulo dele; um bloco que não é retângulo (dois papéis tortos encostados) é afinado aos poucos até se partir; caixa quase toda dentro de outra é o mesmo papel; pedaços do mesmo bloco, alinhados um embaixo do outro, voltam a ser um papel.
 
+Na 0.9.8 (pedido 38): no corte de um bloco em dois papéis só contam as letras em cima do papel (as pintas de um granito em volta não); um bloco com um trecho só de texto, três vezes menor que ele, vira a caixa do trecho; um bloco claro e compacto sem texto na cópia pequena é olhado de novo sozinho, no tamanho dele (canhoto de impressão clara); um papel grande com pedaços de outros só na borda da foto volta como uma caixa só, marcada `sozinho`: quem chama (`index.html`, `Leitura.lerVarios`) não pergunta "ler separados?" e lê o papel pelo recorte. Na leitura (`readPaper`), a última tentativa é em contraste forte (`buildOcrCanvas(..., 'faixa', ...)`), só quando as outras não fecharam o valor.
+
 ## Ordem de serviço de oficina (0.9.7, pedido 37)
 
 Tipo `os_oficina` (família Casa, carro e academia; apps OmniLifeONE e MoneyTRIO), leitor `leitores/os-oficina.js`. A OS em foto ou PDF é lida uma vez e o `result` ganha duas partes, além dos campos da tela e dos `produtos` (serviços e peças, na tabela de produtos):

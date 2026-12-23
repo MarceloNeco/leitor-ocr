@@ -4,10 +4,11 @@
 Leitura.registrarLeitor({
   id: 'cartao',
   vitais: ['Valor'],
-  sinais: /VIA CLIENTE|VIA DO CLIENTE|COMPROVANTE DE (?:VENDA|PAGAMENTO)|CART[AÃ]O|CR[EÉ]DITO|D[EÉ]BITO|MASTERCARD|\bVISA\b|\bELO\b|\bNSU\b|\bAUTH?[:=\s]|\bAID\b|GETNET|CIELO|\bSTONE\b|\bREDE\b|PAGSEGURO|INFINITEPAY|SENHA APROVADA|PARCELA|VALOR:|\bCARD\b|APPROVAL|AMOUNT/g,
+  sinais: /VIA CLIENTE|VIA DO CLIENTE|COMPROVANTE DE (?:VENDA|PAGAMENTO)|CART[AÃ]O|CR[EÉ]DITO|D[EÉ]BITO|\bMASTER|\bVISA\b|\bELO\b|\bNSU\b|\bAUTH?[:=\s]|\bAID\b|GETNET|CIELO|\bSTONE\b|\bREDE\b|PAGSEGURO|PAGBANK|INFINITEPAY|SUMUP|SAFRAPAY|ARAN\w{0,2}INHA|\bVERO\b|\bAUTO\s?[:;]\s?[A-Z0-9]{6}\b|\bAUTO\s(?=[A-Z]*\d)[A-Z0-9]{6}\b|SENHA APROVADA|PARCELA|VALOR:|\bCARD\b|APPROVAL|AMOUNT/g,
   palavras: /VALOR|[TIF1]OTAL|CR[EÉ]DITO|D[EÉ]BITO|COMPRA|VENDA|APROVAD|PAGO|PAGAR|AMOUNT/,
   // a linha dos tributos também pelo número da lei (12.741), "Incid" e "aprox": no papel amassado "Trib" vira "Trip"
-  ignorar: /\d\s?X\s|PARCELA|POR PESSOA|TRIB|12\.?741|LEI FED|INCID|APROX|DESCONTO|TROCO|SALDO|TAXA|JUROS|LIMITE|SUB-?\s?TOTAL|\bTIP\b|SUGGEST/,
+  // (o "total da promoção" de um cupom de desconto não é uma compra)
+  ignorar: /\d\s?X\s|PARCELA|POR PESSOA|PROMO[CÇ][AÃ]O|TRIB|12\.?741|\d41\s?\/\s?2012|LEI FED|INCID|APROX|DESCON|TROCO|SALDO|TAXA|JUROS|LIMITE|SUB-?\s?TOTAL|\bTIP\b|SUGGEST/,
   // Campos só da via do cartão
   campos(textUpper, fieldsMap) {
     // 5. Bandeira: MASTERCARD, VISA, ELO, AMEX, AMERICAN EXPRESS, HIPERCARD, DINERS

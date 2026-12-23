@@ -1663,8 +1663,8 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
     /* =========================================================
        APP CORE LOGIC & STATE
        ========================================================= */
-    const APP_VERSION = '0.9.7';
-    const APP_UPDATED = '23/11/2026';   // data desta versão
+    const APP_VERSION = '0.9.8';
+    const APP_UPDATED = '23/12/2026';   // data desta versão
     // From the reading engine (leitura/texto.js)
     const ORDERED_FIELD_KEYS = Leitura.texto.CAMPOS;
     const formatBRL = Leitura.texto.formatBRL;
@@ -2737,6 +2737,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         if (tipo === 'livre' || !fonte.img) continue;
         const boxes = await Leitura.acharPapeis(fonte.img);
         if (boxes.length >= 2 && await askPapers(fonte.img, boxes, fonte.nome)) fonte.boxes = boxes;
+        else if (boxes.length === 1 && boxes[0].sozinho) fonte.boxes = boxes;   // um papel grande e pedaços de outros na borda: lê o recorte dele
       }
       sources = fontes;
       btnRotate.style.display = fontes.length > 1 || !firstPhoto ? 'none' : '';   // turning one photo at a time only
