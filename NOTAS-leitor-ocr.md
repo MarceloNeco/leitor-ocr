@@ -676,6 +676,8 @@ O que continua: uma data errada (fonte de pontinhos, todas as leituras leem o me
 
 Duas fotos que oscilam de uma rodada para outra **com a mesma versão** (a 0.9.8 medida na véspera e de novo no dia): no cupom e canhoto encostados, o valor saiu certo na véspera e em dúvida, com a opção certa, no dia; no cupom amassado de perto, a opção a um dígito do certo apareceu na véspera e não no dia. A primeira tem causa achada: a procura da posição certa para depois de 12 segundos tendo tentado só a posição de cabeça para baixo (`PENDENCIAS.md` 9); a segunda não foi investigada (provavelmente os limites de tempo da leitura). Nenhuma das duas dá valor errado. Por isso a comparação desta seção é do mesmo dia.
 
+Regressão nas fotos antigas, medida pelo chat principal do Leitor OCR depois da publicação (24/12/2026), por `Leitura.lerVarios`, nas mesmas 7 fotos da regressão da 0.9.8 (30 papéis, todas em 1500 x 2000): nenhum valor firme mudou (os 11 iguais); as opções ficaram iguais, menos a absurda (o valor com um milhar colado na frente), que deixou de ser oferecida; contagem informada: certo 11, em dúvida com o valor certo 5, em dúvida sem o valor certo 3, vazio 11, errado 0. Quatro papéis ganharam data, as quatro conferidas na foto; nenhuma data que já vinha mudou e nenhuma data errada nova.
+
 ## Pendências conhecidas (ninguém pediu ainda)
 
 - **OS de oficina**: o modelo do carro pode sair com uma letra a mais colada pela foto; OS de duas páginas ainda não junta as páginas; a placa e o nome do cliente não viram campo, mas continuam no texto lido guardado no aparelho (esconder no texto, como o número do cartão); o canhoto dobrado no canto da OS conta como "papel" na pergunta "ler separados?".
