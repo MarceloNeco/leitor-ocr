@@ -860,15 +860,14 @@
       let best = null;
       const probes = (nonsense ? [base + 180, base] : [base, base + 180]).concat([base + 90, base - 90, medida, medida + 180, rotation, rotation + 90, rotation + 180, rotation + 270])
         .filter((r, i, all) => all.findIndex(q => near(q, r)) === i);
-      const probing = Date.now();
-      for (const [i, rot] of probes.entries()) {
+      for (const rot of probes) {
         const probe = await read(rot, false, 900, 'ink');
         const q = goodWords(probe);
         if (!best || q > best.q) best = { rot, q, probe };
-        // bom o bastante, ou já demorou. O limite de tempo só vale depois das quatro primeiras posições
-        // (a de partida, a de cabeça para baixo e as duas de lado): num aparelho lento a procura parava
-        // antes de chegar à certa, e o papel era lido na melhor das erradas
-        if (q >= 12 || (i >= 3 && Date.now() - probing > 12000)) break;
+        // para na primeira posição boa o bastante. Sem limite de tempo: as posições são poucas e contadas
+        // (até dez), e com o limite o aparelho lento parava antes de chegar à certa: o papel ficava sem
+        // leitura, ou lido na melhor das erradas, e a mesma foto dava outra resposta num aparelho rápido
+        if (q >= 12) break;
       }
       if (best && best.q > goodWords(readings[0]) + 2) {
         base = best.rot;
