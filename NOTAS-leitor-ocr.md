@@ -821,6 +821,8 @@ As regras de leitura não mudaram (item 43). Para provar, as 13 fotos reais (48 
 
 Tempo das 13 fotos: 848 → 875 segundos (as duas rodadas dividiram a máquina com outras tarefas; é variação, não custo).
 
+**Nas 7 fotos da outra conversa** (27 papéis com valor no gabarito; medição dela, 24/12/2026), 0.9.13 → 0.9.14: também nenhum papel mudou em nenhum campo. Valor certo 15 → 15; em dúvida com o valor certo entre as opções 4 → 4; em dúvida sem o certo ou vazio 8 → 8; errado 0 → 0. Para quem mede com roteiro próprio dentro da página: o cabeçalho de segurança barra `fetch('data:...')`; o arquivo da foto se monta com `atob` + `Blob` (o `testes/medir.js` não usa isso e não precisou mudar).
+
 `testes/offline.js`: **143 de 143** (eram 120). Teste 14 refeito para o cofre (a chave só sai do cofre, com PIN; "Agora não"; chave de versão antiga; apagar; cópia antiga em texto aberto, com aviso e botão; o quadro acompanha o cofre; falha que não é de PIN). Teste 22 novo (cópias dos mestres iguais byte a byte; tela sem script dentro; cabeçalho de segurança sem nenhuma recusa em toda a bateria, script injetado que não roda, pedido para fora que não sai; navegador que não conhece a permissão de WebAssembly; manifesto no contrato e igual ao código).
 
 ## Resultado da 0.9.15 (sem o neural confirmar, a leitura de contraste forte não é pulada; pedido 45, 24/12/2026)
@@ -838,6 +840,8 @@ As 13 fotos reais (48 papéis), medidas no mesmo dia na 0.9.14 (que lê igual à
 | Lojas certas | 8 a 10 | 13 | 13 |
 
 Da 0.9.14 para a 0.9.15 mudaram **só os dois papéis errados**: um voltou a ficar em dúvida com o valor certo entre as opções, o outro voltou a ficar vazio. Nenhum outro papel mudou em nenhum campo. A leitura a mais foi feita em 3 papéis (os dois errados e um certo, que continuou certo). Tempo das 13 fotos: 875 → 944 segundos, com a máquina dividida com a bateria de testes nas duas rodadas (é mais variação que custo: são 3 leituras a mais em 48 papéis).
+
+**Nas 7 fotos da outra conversa** (30 papéis, 27 com valor no gabarito; medição dela, 24/12/2026), 0.9.13 → 0.9.15: **nenhum papel mudou em nenhum campo** (0 de 30). Valor certo 15 → 15; em dúvida com o valor certo entre as opções 4 → 4; em dúvida sem o certo ou vazio 8 → 8; errado 0 → 0; datas preenchidas 23 → 23; lojas iguais. O conserto não custou nenhum acerto nos dois conjuntos de fotos.
 
 `testes/offline.js`: **147 de 147** (eram 143). Teste 21: com o leitor neural trocado por um dublê, a leitura de contraste forte é feita quando ele não leu valor nenhum e quando leu outro valor, continua dispensada quando ele leu o mesmo valor, e sem leitor neural fica como antes.
 
