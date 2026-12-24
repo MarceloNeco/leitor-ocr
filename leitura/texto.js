@@ -269,10 +269,24 @@
     // two readings agree, but another reading of the same paper has an amount
     // one digit away (a cupom: "A PAGAR 108,47" twice, "MASTER CREDITO 108,42"):
     // in doubt, offer both instead of filling the wrong one
+    // A leitura neural (leitura/neural.js) é outro leitor, que não erra os mesmos dígitos que o Tesseract.
+    // Quando ela lê o mesmo valor que outra leitura, o vizinho de um dígito que só o Tesseract viu é
+    // engano dele (106,27 nas leituras do Tesseract, 106,22 na neural e no papel)
+    const neural = readings.find(r => r.bin === 'neural');
+    const nCands = neural ? parseDocument(neural.text, tipo).candidatos.map(c => c.num) : [];
+    const nBest = nCands.length ? nCands[0] : null;
     const rivais = regular === null || readings[0].exato ? []
-      : [...new Set(readings.flatMap(r => parseDocument(r.text, tipo).candidatos.map(c => c.num)))].filter(n => umDigito(n, regular));
+      : [...new Set(readings.flatMap(r => parseDocument(r.text, tipo).candidatos.map(c => c.num)))].filter(n => umDigito(n, regular))
+        .filter(n => regular !== nBest || nCands.includes(n));
     if (rivais.length) return { valor: null, fonte: null, opcoes: [regular].concat(rivais) };
     if (regular !== null) return { valor: regular, fonte: 'leituras' };
+    // Nenhuma leitura concordou, mas o valor da leitura neural está entre os valores que uma leitura do
+    // Tesseract achou (não como o primeiro) ou nos dígitos grandes: dois leitores diferentes viram o mesmo
+    if (nBest !== null && !(fraco && fraco.valor !== nBest)) {
+      const visto = readings.some(r => r !== neural && parseDocument(r.text, tipo).candidatos.slice(0, 2).some(c => c.num === nBest))
+        || grandes.some(g => g.valor === nBest && g.conf >= 60);
+      if (visto) return { valor: nBest, fonte: 'neural' };
+    }
     return forte ? { valor: forte.valor, fonte: 'grande' } : { valor: null, fonte: null };
   }
 

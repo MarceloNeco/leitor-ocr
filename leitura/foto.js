@@ -135,6 +135,8 @@
     octx.imageSmoothingEnabled = true;
     octx.imageSmoothingQuality = 'high';
     octx.drawImage(src, cx, cy, cw, ch, 0, 0, out.width, out.height);
+    // o leitor neural lê a foto como ela é, em cores: o cinza com contraste reforçado é para o Tesseract
+    if (binarize === 'cru') return out;
 
     // 3. Grayscale + local (adaptive) threshold: handles shadows and faded thermal print
     const od = octx.getImageData(0, 0, out.width, out.height);
@@ -708,7 +710,7 @@
   // a releitura só confirma ou desempata a data que as leituras do papel viram: relida, a mesma
   // letra confunde os mesmos dígitos. Medido nas fotos reais (NOTAS, decisão 38).
   async function lerDataDePerto(img, worker, readings) {
-    const r = readings.filter(x => x.frame && x.words).sort((a, b) => goodWords(b) - goodWords(a))[0];
+    const r = readings.filter(x => x.frame && x.words && x.bin !== 'neural').sort((a, b) => goodWords(b) - goodWords(a))[0];
     if (!r) return [];
     const f = r.frame, ws = r.words.filter(w => w.bbox && w.text);
     // palavra com cara de data ("15/10/26", "9/3", "15/JAN/2026") ou de hora ("14:07:32", "18H45"); o CNPJ ("000/0001") não entra
@@ -884,6 +886,15 @@
     if (querValor(tipoPedido === 'auto' ? detectDocType(readings) : tipoPedido) || (tipoPedido === 'auto' && goodWords(readings[0]) < 15)) {
       aviso(label + 'Lendo o valor em letra grande...');
       grandes = await lerValorGrande(img, worker, base, region);
+    }
+
+    // Leitura neural (PaddleOCR, no aparelho): um segundo leitor, de outro tipo, como mais uma leitura
+    // do mesmo recorte. Ela conta como qualquer outra: o valor só fecha quando duas leituras concordam
+    if (L.neural && L.neural.ler) {
+      aviso(label + 'Lendo com o leitor neural...');
+      const canvas = buildOcrCanvas(img, base, 'cru', 1600, region || (img.cutOut ? 'all' : null));
+      const n = await L.neural.ler(canvas), f = canvas.frame;
+      if (n) readings.push(Object.assign({ rot: base, bin: 'neural', size: 1600, region: { cx: f.cx, cy: f.cy, cw: f.cw, ch: f.ch }, frame: f }, n));
     }
 
     // More readings of the same photo: as photographed, larger, with
