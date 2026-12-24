@@ -307,6 +307,8 @@ Na 0.9.8 (pedido 38): no corte de um bloco em dois papéis só contam as letras 
 
 Na 0.9.9 (pedido 39), para os papéis de compra (leitores com `dataDaCompra`): `readPaper` relê de perto a linha da data (`lerDataDePerto`: até duas linhas com cara de data ou hora, cada uma em três tamanhos) e devolve os textos em `papel.datas`, que seguem até `buildResult(readings, tipo, codes, tilt, grandes, datas)` e ficam guardados com o papel (`papelGuardavel`, no `index.html`). No texto (`leitura/texto.js`): `parseDocument` devolve também `ignorados` (os números vistos em linhas que nunca têm o valor, como a de desconto) e `datas` (todas as datas válidas da leitura); `anoDaCompra` troca o ano impossível pelo mais recente; `buildResult` não oferece como opção o número que alguma leitura só viu numa linha ignorada, e decide a data pelo voto das leituras, com a releitura confirmando ou desempatando (nunca trazendo outro dia). Em `findMoney`, sem "R$" na frente um espaço não é ponto de milhar.
 
+Na 0.9.10 (pedido 40): na procura da posição do papel (`readPaper`), o limite de 12 segundos só vale depois de tentadas as quatro primeiras posições (a de partida, a de cabeça para baixo e as duas de lado); num aparelho lento a procura parava antes de chegar à certa.
+
 ## Ordem de serviço de oficina (0.9.7, pedido 37)
 
 Tipo `os_oficina` (família Casa, carro e academia; apps OmniLifeONE e MoneyTRIO), leitor `leitores/os-oficina.js`. A OS em foto ou PDF é lida uma vez e o `result` ganha duas partes, além dos campos da tela e dos `produtos` (serviços e peças, na tabela de produtos):

@@ -863,11 +863,14 @@
       const probes = (nonsense ? [base + 180, base] : [base, base + 180]).concat([base + 90, base - 90, medida, medida + 180, rotation, rotation + 90, rotation + 180, rotation + 270])
         .filter((r, i, all) => all.findIndex(q => near(q, r)) === i);
       const probing = Date.now();
-      for (const rot of probes) {
+      for (const [i, rot] of probes.entries()) {
         const probe = await read(rot, false, 900, 'ink');
         const q = goodWords(probe);
         if (!best || q > best.q) best = { rot, q, probe };
-        if (q >= 12 || Date.now() - probing > 12000) break;   // bom o bastante, ou já demorou
+        // bom o bastante, ou já demorou. O limite de tempo só vale depois das quatro primeiras posições
+        // (a de partida, a de cabeça para baixo e as duas de lado): num aparelho lento a procura parava
+        // antes de chegar à certa, e o papel era lido na melhor das erradas
+        if (q >= 12 || (i >= 3 && Date.now() - probing > 12000)) break;
       }
       if (best && best.q > goodWords(readings[0]) + 2) {
         base = best.rot;
