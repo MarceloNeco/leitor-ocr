@@ -321,6 +321,8 @@ Na 0.9.12 (pedido 42): em `leitura/texto.js`, a data com o mês em três letras 
 
 Na 0.9.13 (pedido 43): um segundo leitor, neural, no aparelho (`leitura/neural.js`, PaddleOCR PP-OCRv5 mobile no onnxruntime-web; 27,8 MB em `libs/onnx/` e `libs/ppocr/`, guardados no primeiro uso ou em Ajustes → Guardar tudo). `readPaper` faz com ele mais uma leitura de cada papel, em cores; `decidirValor` aceita o valor quando a leitura neural e o Tesseract viram o mesmo número (o vizinho de um dígito que só o Tesseract viu não trava mais). O contrato de `Leitura.*` e o de `Leitura.lerVarios` não mudam; se o leitor neural não carregar, tudo segue só com o Tesseract.
 
+Na 0.9.15 (pedido 45): em `readPaper` (`leitura/foto.js`), com o valor fechado, a última leitura de conferência (a de contraste forte, 'faixa') só é dispensada quando a leitura neural leu o mesmo valor como primeiro candidato (`neuralLeu`); sem leitura neural, fica como era. Duas leituras do Tesseract da mesma imagem erram juntas, e era a de contraste forte que deixava esses valores em dúvida (medido nas fotos reais: 2 valores errados na 0.9.13, nenhum na 0.9.15).
+
 ## Ordem de serviço de oficina (0.9.7, pedido 37)
 
 Tipo `os_oficina` (família Casa, carro e academia; apps OmniLifeONE e MoneyTRIO), leitor `leitores/os-oficina.js`. A OS em foto ou PDF é lida uma vez e o `result` ganha duas partes, além dos campos da tela e dos `produtos` (serviços e peças, na tabela de produtos):
