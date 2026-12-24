@@ -45,7 +45,8 @@
 //    fica sem data, a categoria vem da base e o canhoto fica ligado ao aviso.
 // 12. Canhotos de mentira com o valor em letra grande: inclinado, de cabeça
 //    para baixo, de lado (e com ponto, "23.00"), e dois girados numa foto só,
-//    lidos separados: cada um com o valor certo. A nota de mentira fica
+//    lidos separados: cada um com o valor certo; e o "R$" colado num valor que
+//    começa com 5 ("R$58,40") não come o 5. A nota de mentira fica
 //    ligada ao aviso do banco da mesma compra (mesmo valor, dia e hora perto).
 // 13. Loja pelo CNPJ na Receita (com internet; o serviço público é simulado
 //    por uma rota, nada sai de verdade): um cupom com um CNPJ fora da base
@@ -99,7 +100,9 @@
 //    não vira a opção 6.482,30); uma opção não é oferecida
 //    quando alguma leitura do mesmo papel viu esse número (ou um a um dígito dele)
 //    só numa linha de desconto; o número que a mesma leitura também viu numa
-//    linha de valor (subtotal igual ao total) continua. Num papel de
+//    linha de valor (subtotal igual ao total) continua; a linha "des... no cartão"
+//    é de desconto mesmo com a palavra ilegível; o "R$" colado num valor que
+//    começa com 5 não come o 5, e "R5" continua sendo "R$" mal lido. Num papel de
 //    compra, o ano lido impossível (futuro, ou de mais de cinco anos) não joga a
 //    data fora: o dia e o mês valem com o ano mais recente, se a data cair nos
 //    últimos seis meses; data futura não é data de compra; em texto livre nada muda.
@@ -111,7 +114,11 @@
 //    foto de um canhoto de lado junto de uma área clara sem texto (a primeira leitura
 //    pega a área clara, e a posição certa é a última das quatro), a procura da posição
 //    não desiste antes de tentar as quatro: o canhoto é lido na mesma posição que na
-//    velocidade normal.
+//    velocidade normal. E as leituras de conferência não olham o relógio: o aparelho
+//    lento faz as mesmas do rápido (a em preto e branco entre elas) e chega ao mesmo valor.
+//    A procura da posição também não: um canhoto fotografado na diagonal, lido só na
+//    quinta posição tentada, sai igual nos dois (mesmo valor, mesmas leituras e a mesma
+//    conta de passadas do OCR).
 // Também avisa se a versão do sw.js não bate com a do index.html.
 
 const fs = require('fs');
@@ -365,6 +372,9 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   // canhoto de lado, junto de uma área clara sem texto maior que ele (teste 21): a primeira leitura pega a área clara e
   // não lê nada, e a posição certa do canhoto é a última das quatro que a procura tenta
   const canhotoEClarao = await shot(`<div style="width:1800px;height:1250px;background:#3a2a1c;position:relative"><div style="position:absolute;left:50px;top:50px;width:950px;height:1100px;background:#f6f3ea"></div><div style="position:absolute;left:1050px;top:250px">${girado(slipGrande('16,00'), 90, 700)}</div></div>`, 'canhoto-e-clarao.png');
+  const canhotoDiagonal = await shot(girado(slipGrande('72,40', 'PADARIA EXEMPLO LTDA', '09:12'), 35, 900), 'canhoto-diagonal.png');
+  // o mesmo canhoto com um valor que começa com 5 e o "R$" colado nele (teste 12)
+  const diagonalCinquenta = await shot(girado(slipGrande('58,40', 'PADARIA EXEMPLO LTDA', '09:12'), 25, 900), 'diagonal-cinquenta.png');
   const deLado = await shot(girado(slipGrande('23.00'), 90), 'de-lado.png');
   // cartões de crédito de mentira (números de teste públicos das bandeiras), para o teste 16
   const cartaoHtml = (num, nome, val, banco, marca, fundo, cor) => `<div style="width:856px;height:540px;border-radius:36px;background:${fundo};position:relative;font-family:'DejaVu Sans Mono',monospace">
@@ -882,6 +892,9 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
     `canhoto inclinado com o valor em letra grande: Valor=${g1.values[0]} (faixa grande leu ${JSON.stringify(g1.grandes[0])}; ${g1.status})`);
   check(g2.values[0] === 'R$ 16,00' && g2.fields[0].Hora === '14:07', `canhoto de cabeça para baixo: Valor=${g2.values[0]}, Hora=${g2.fields[0].Hora}`);
   check(g3.values[0] === 'R$ 23,00', `canhoto de lado, valor com ponto ("23.00"): Valor=${g3.values[0]}`);
+  // "R$58,40": o "5" é do valor, não um "$" mal lido. Saía "R$ 8,40", e preenchido, quando o valor grande não era relido
+  const g5 = await canhoto(diagonalCinquenta);
+  check(g5.values[0] === 'R$ 58,40', `canhoto na diagonal com o "R$" colado num valor que começa com 5: Valor=${g5.values[0] || '-'} (é R$ 58,40)`);
   const g4 = await canhoto(doisGirados, true);
   check(g4.tabs.length === 2 && g4.values.join('|') === 'R$ 40,00|R$ 25,50' && g4.fields[0].Estabelecimento === 'BAR EXEMPLO LTDA' && g4.fields[1].Estabelecimento === 'PADARIA EXEMPLO' && g4.caixas.every(Boolean),
     `dois canhotos girados numa foto, lidos separados: valores=${JSON.stringify(g4.values)} lojas=${JSON.stringify(g4.fields.map(f => f.Estabelecimento))}; cada papel guarda a própria caixa (para a IA ler só ele)`);
@@ -1331,6 +1344,11 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
       milharSolto: nums('PADARIA EXEMPLO LTDA\nVIA CLIENTE\nCREDITO A VISTA 6 482,30\nMASTERCARD', 'cartao'),
       milharComCifrao: nums('LOJA EXEMPLO\nVALOR R$ 1 234,56', 'cartao'),
       desconto: tres([rasgado('desconto'), rasgado('descer'), rasgado('descer', '7,48')]).candidates,
+      // a palavra e dois dígitos do número saíram ilegíveis na mesma leitura: "des... no cartão" já diz que a linha é de desconto
+      descontoDoisDigitos: tres([rasgado('desconto'), rasgado('desoa e', '4,27'), 'SUPER EXEMPLO\nVIA CLIENTE']).candidates,
+      // "R$" colado no valor: o 5 depois de um "$" (ou "S") é do valor; "R5" sozinho continua sendo "R$" mal lido
+      colado5: ['R$58,40', 'RS58,40', 'VALOR R$55,00', 'R$5,00', 'VALOR R$5 123,45'].map(t => nums('VIA CLIENTE\nLOJA EXEMPLO\n' + t, 'cartao').join()),
+      malLido: ['VALOR R5 1 234,56', 'VALOR RS 1 234,56', 'VALOR R$S 1 234,56', 'VALOR H$ 1 234,56'].map(t => nums('VIA CLIENTE\nLOJA EXEMPLO\n' + t, 'cartao').join()),
       nasDuasLinhas: tres(['LOJA EXEMPLO\nSUBTOTAL 50,00\nTOTAL R$ 50,00', 'LOJA EXEMPLO\nVALOR R$ 50,80', 'LOJA EXEMPLO']).candidates,
       anoFuturo: data(canhoto(`${h.dm}/${dois((h.ano + 2) % 100)}`)),
       anoVelho: data(canhoto(`${h.dm}/1076`)),
@@ -1359,6 +1377,10 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   });
   check(r20.milharSolto.length === 0 && r20.milharComCifrao.join() === '1234.56' && r20.desconto.length === 0 && r20.nasDuasLinhas.includes(50),
     `opções de valor: "6 482,30" sem "R$" não vira opção (${JSON.stringify(r20.milharSolto)}) e "R$ 1 234,56" continua (${JSON.stringify(r20.milharComCifrao)}); o total de desconto que duas leituras leram sem a palavra não é oferecido (${JSON.stringify(r20.desconto)}); o número que a mesma leitura viu no subtotal e no total continua (${JSON.stringify(r20.nasDuasLinhas)})`);
+  check(r20.descontoDoisDigitos.length === 0,
+    `opções de valor: o total de desconto lido com a palavra e dois dígitos trocados ("des... no cartão") não é oferecido (${JSON.stringify(r20.descontoDoisDigitos)})`);
+  check(r20.colado5.join('|') === '58.4|58.4|55|5|5123.45' && r20.malLido.join('|') === '1234.56|1234.56|1234.56|1234.56',
+    `"R$" colado num valor que começa com 5 não come o 5: ${JSON.stringify(r20.colado5)} (é 58.4, 58.4, 55, 5 e 5123.45); "R5", "RS", "R$S" e "H$" continuam sendo "R$" mal lido: ${JSON.stringify(r20.malLido)}`);
   check(r20.anoFuturo === r20.certa && r20.anoVelho === r20.certa && r20.votada === r20.certa && r20.futura === '' && r20.anoImpossivelLonge === ''
     && r20.velha === r20.velhaCerta && r20.livre === r20.livreCerta,
     `data da compra: ano futuro "${r20.anoFuturo}", ano de mil anos atrás "${r20.anoVelho}" e três leituras com anos impossíveis "${r20.votada}" dão ${r20.certa}; data futura "${r20.futura}" e dia e mês de mais de seis meses com ano impossível "${r20.anoImpossivelLonge}" ficam vazios; data antiga possível continua (${r20.velha}); texto livre guarda a data futura (${r20.livre})`);
@@ -1375,30 +1397,54 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
     `foto de três canhotos: a linha da data de cada um é relida de perto (${JSON.stringify(relidas.map(l => l.length))} releituras; com a data pintada: ${JSON.stringify(['10/11/2026', '11/11/2026', '12/11/2026'].map((d, i) => (relidas[i] || []).filter(t => t.includes(d)).length))})`);
   await page.close();
 
-  // 21. Aparelho lento: o relógio do app anda 13 segundos a cada leitura do OCR (o limite da procura da posição é de 12).
+  // 21. Aparelho lento: o relógio do app anda 13 segundos a cada leitura do OCR (mais que os limites de tempo que a
+  // leitura tinha: 12 segundos na procura da posição e 20 nas leituras de conferência); com 0, só conta as leituras.
   // A mesma foto é lida antes na velocidade normal: se ela deixar de ser lida, o defeito é da foto de mentira, não do limite
-  const posicoes = pg => pg.evaluate(() => papers[0].readings.map(r => ((Math.round(r.rot) % 360) + 360) % 360));
-  page = await open();
-  const normal = await send(page, [canhotoEClarao], 'auto'), posNormal = await posicoes(page);
-  await page.close();
-  page = await open();
-  await page.evaluate(async () => {
+  const relogio = (pg, ms) => pg.evaluate(async ms => {
     await Leitura.carregarScript('tesseract/tesseract.min.js');
     let feitas = 0;
     const agora = Date.now.bind(Date), cria = Tesseract.createWorker;
-    Date.now = () => agora() + feitas * 13000;
+    Date.now = () => agora() + feitas * ms;
     Tesseract.createWorker = async (...a) => {
       const w = await cria(...a), le = w.recognize.bind(w);
       w.recognize = async (...b) => { const r = await le(...b); feitas++; return r; };
       return w;
     };
-  });
-  const lento = await send(page, [canhotoEClarao], 'auto'), posLento = await posicoes(page);
+    window.__ocr = () => feitas;
+  }, ms);
+  const posicoes = pg => pg.evaluate(() => papers[0].readings.map(r => ((Math.round(r.rot) % 360) + 360) % 360));
+  const feitas = pg => pg.evaluate(() => papers[0].readings.map(r => [((Math.round(r.rot) % 360) + 360) % 360, r.bin, r.size].join('/')));
+  page = await open();
+  const normal = await send(page, [canhotoEClarao], 'auto'), posNormal = await posicoes(page), feitasNormal = await feitas(page);
+  await page.close();
+  page = await open();
+  await relogio(page, 13000);
+  const lento = await send(page, [canhotoEClarao], 'auto'), posLento = await posicoes(page), feitasLento = await feitas(page);
   await page.close();
   check(normal.values[0] === 'R$ 16,00' && normal.fields[0].Hora === '14:07' && posNormal[0] === 270,
     `canhoto de lado junto de uma área clara, velocidade normal: Valor=${normal.values[0] || '-'}, Hora=${normal.fields[0].Hora || '-'}, posições das leituras ${JSON.stringify(posNormal)} (a certa, 270, é a quarta que a procura tenta)`);
   check(lento.fields[0].Hora === '14:07' && posLento[0] === 270 && ['R$ 16,00', ''].includes(lento.values[0]),
     `o mesmo canhoto num aparelho lento: a procura chega à quarta posição (posições das leituras ${JSON.stringify(posLento)}, Hora=${lento.fields[0].Hora || '-'}); Valor=${lento.values[0] || '-'} (certo ou vazio, nunca outro)`);
+  // As leituras de conferência não olham o relógio: o aparelho lento faz as mesmas do rápido (posição, tipo e tamanho),
+  // a em preto e branco entre elas, e chega ao mesmo valor. O limite de 20 segundos cortava essas leituras
+  check(JSON.stringify(feitasLento) === JSON.stringify(feitasNormal) && feitasLento.some(l => l.split('/')[1] === 'true') && lento.values[0] === normal.values[0],
+    `aparelho lento faz as mesmas leituras do rápido, com a em preto e branco: ${JSON.stringify(feitasLento)} e ${JSON.stringify(feitasNormal)}; Valor=${lento.values[0] || '-'} e ${normal.values[0] || '-'}`);
+
+  // A procura da posição também não olha o relógio. Um canhoto fotografado na diagonal (35 graus) só é lido na
+  // quinta posição que a procura tenta (a inclinação medida; antes vêm as quatro retas): o aparelho lento parava na
+  // quarta. Aqui o OCR é contado nas duas páginas (na primeira, com o relógio parado): tem de dar a mesma conta
+  page = await open();
+  await relogio(page, 0);
+  const diag = await send(page, [canhotoDiagonal], 'auto'), posDiag = await posicoes(page), feitasDiag = await feitas(page), ocrDiag = await page.evaluate(() => window.__ocr());
+  await page.close();
+  page = await open();
+  await relogio(page, 13000);
+  const diagLento = await send(page, [canhotoDiagonal], 'auto'), feitasDiagLento = await feitas(page), ocrDiagLento = await page.evaluate(() => window.__ocr());
+  await page.close();
+  check(diag.values[0] === 'R$ 72,40' && diag.fields[0].Hora === '09:12' && Math.abs(posDiag[0] - 325) <= 3,
+    `canhoto fotografado na diagonal, velocidade normal: Valor=${diag.values[0] || '-'}, Hora=${diag.fields[0].Hora || '-'}, leituras ${JSON.stringify(feitasDiag)}, ${ocrDiag} passadas do OCR`);
+  check(diagLento.values[0] === diag.values[0] && diagLento.fields[0].Hora === diag.fields[0].Hora && JSON.stringify(feitasDiagLento) === JSON.stringify(feitasDiag) && ocrDiagLento === ocrDiag,
+    `o mesmo canhoto num aparelho lento: mesmo valor, mesmas leituras e a mesma conta de passadas do OCR (Valor=${diagLento.values[0] || '-'}, Hora=${diagLento.fields[0].Hora || '-'}, leituras ${JSON.stringify(feitasDiagLento)}, ${ocrDiagLento} passadas)`);
 
   check(external.size === 0, 'nenhum pedido para fora do app' + (external.size ? ': ' + [...external].join(', ') : ''));
   check(logs.length === 0, 'nenhum erro de página' + (logs.length ? ': ' + logs.join(' | ') : ''));

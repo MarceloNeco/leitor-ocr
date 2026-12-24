@@ -832,8 +832,6 @@
       const lines = (res.data.lines || []).map(l => ({ text: (l.text || '').trim(), conf: l.confidence || 0 })).filter(l => l.text);
       return { text: res.data.text || '', conf: res.data.confidence || 0, words: res.data.words || [], lines, rot, bin, size, region: { cx: f.cx, cy: f.cy, cw: f.cw, ch: f.ch }, frame: f };
     };
-    let started = Date.now();
-
     // Straighten the photo automatically: the app measures how tilted the
     // receipt is instead of assuming it was photographed square (the lines
     // run at +a, so the picture is turned by -a). A paper cut out of a photo
@@ -862,21 +860,19 @@
       let best = null;
       const probes = (nonsense ? [base + 180, base] : [base, base + 180]).concat([base + 90, base - 90, medida, medida + 180, rotation, rotation + 90, rotation + 180, rotation + 270])
         .filter((r, i, all) => all.findIndex(q => near(q, r)) === i);
-      const probing = Date.now();
-      for (const [i, rot] of probes.entries()) {
+      for (const rot of probes) {
         const probe = await read(rot, false, 900, 'ink');
         const q = goodWords(probe);
         if (!best || q > best.q) best = { rot, q, probe };
-        // bom o bastante, ou já demorou. O limite de tempo só vale depois das quatro primeiras posições
-        // (a de partida, a de cabeça para baixo e as duas de lado): num aparelho lento a procura parava
-        // antes de chegar à certa, e o papel era lido na melhor das erradas
-        if (q >= 12 || (i >= 3 && Date.now() - probing > 12000)) break;
+        // para na primeira posição boa o bastante. Sem limite de tempo: as posições são poucas e contadas
+        // (até dez), e com o limite o aparelho lento parava antes de chegar à certa: o papel ficava sem
+        // leitura, ou lido na melhor das erradas, e a mesma foto dava outra resposta num aparelho rápido
+        if (q >= 12) break;
       }
       if (best && best.q > goodWords(readings[0]) + 2) {
         base = best.rot;
         region = textRegion(best.probe) || best.probe.region;
         readings = [region === best.probe.region ? best.probe : await read(base, false, 1000, region)];
-        started = Date.now();   // the time limit below counts from the first good reading
       }
     }
 
@@ -921,7 +917,9 @@
         && (readings.some(r => r.bin === true) || !passes.slice(next).some(p => p[1] === true))) break;
       while (next < passes.length && done(passes[next])) next++;   // a de contraste forte pode já ter sido feita
       if (next >= passes.length) break;
-      if (readings.length >= 2 && Date.now() - started > 20000) break;   // não prender a pessoa
+      // Sem limite de tempo aqui: as leituras de conferência são poucas e contadas (as de `passes`). O
+      // limite por relógio que havia cortava a em preto e branco nos aparelhos lentos, que aceitavam o
+      // valor sem ela e davam, para a mesma foto, resposta diferente da de um aparelho rápido
       aviso(label + 'Conferindo com outra leitura...');
       readings.push(await read(...passes[next++]));
       // A leitura "como fotografado" saiu muito melhor que as da posição medida (a inclinação foi
@@ -931,7 +929,6 @@
       if (!near(nova.rot, base) && goodWords(nova) >= 30 && goodWords(nova) >= 2 * daBase) {
         base = nova.rot; region = null;
         passes = [[base, false, 1400, region], [base, true, 1000, region], [base, 'faixa', 1000, region]]; next = 0;
-        started = Date.now();   // a posição certa só apareceu agora: o limite de tempo conta daqui
         if (querValor(detectDocType(readings, grandes))) grandes = await lerValorGrande(img, worker, base, region);
       }
     }
