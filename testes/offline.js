@@ -94,6 +94,14 @@
 //    vira grade de horários ("TERCA" dentro da palavra); total de promoção,
 //    de desconto e a linha da lei dos impostos nunca são o valor; "VIA CLIENTE"
 //    lida torta e "N.ESTAB." não viram nome de loja.
+// 20. Opções de valor que enganam e a data da compra (regras de texto, dados
+//    inventados): sem "R$" na frente, um espaço não é ponto de milhar ("6 482,30"
+//    não vira a opção 6.482,30); a opção que só tem "R$" na linha não é oferecida
+//    quando outra leitura do mesmo papel viu esse número (ou um a um dígito dele)
+//    numa linha de desconto; a que tem palavra de valor continua. Num papel de
+//    compra, o ano lido impossível (futuro, ou de mais de cinco anos) não joga a
+//    data fora: o dia e o mês valem com o ano mais recente, se a data cair nos
+//    últimos seis meses; data futura não é data de compra; em texto livre nada muda.
 // Também avisa se a versão do sw.js não bate com a do index.html.
 
 const fs = require('fs');
@@ -1285,6 +1293,42 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   check(regras.tipoClaro === 'cartao' && regras.valoresClaro.join() === '23.45' && regras.tipoBandeira === 'cartao' && regras.loja === 'POSTO EXEMPLO LTDA' && regras.semLoja === ''
     && regras.cupom.join() === '57.2' && regras.cupomComoCartao.join() === '57.2',
     `regras de texto: canhoto de palavras lidas pela metade é "${regras.tipoClaro}" com o valor ${JSON.stringify(regras.valoresClaro)} e a loja "${regras.loja}" ("VITA CLIENTE" e "N.ESTAB." não viram loja: "${regras.semLoja}"); só "MASTERCARÇ" em três leituras é "${regras.tipoBandeira}" (não grade de horários); promoção, desconto e lei dos impostos fora do valor: ${JSON.stringify(regras.cupom)}`);
+  await page.close();
+
+  // 20. Opções de valor que enganam e a data da compra (regras de texto; as datas são contadas a partir de hoje)
+  page = await open();
+  const r20 = await page.evaluate(() => {
+    const T = Leitura.texto;
+    const lida = (text, bin = false) => ({ text, words: [], conf: 80, rot: 0, bin, size: 1000, lines: text.split('\n').map(t => ({ text: t, conf: 90 })) });
+    const nums = (texto, tipo) => T.parseDocument(texto, tipo).candidatos.map(c => c.num);
+    const tres = textos => T.buildResult(textos.map((t, i) => lida(t, [false, true, 'faixa'][i])), 'cartao', [], 0);
+    const dois = n => String(n).padStart(2, '0');
+    const dia = n => { const d = new Date(Date.now() - n * 86400000); return { dm: dois(d.getDate()) + '/' + dois(d.getMonth() + 1), ano: d.getFullYear() }; };
+    const canhoto = d => `VIA CLIENTE\nPADARIA EXEMPLO LTDA\n${d} 10:42:07 AUT 123456\nVALOR R$ 23,45`;
+    const data = (texto, tipo = 'cartao') => { const f = T.parseDocument(texto, tipo).fields.find(x => x.key === 'Data'); return f ? f.val : ''; };
+    const rasgado = (palavra, valor = '7,45') => `SUPER EXEMPLO\nCARTAO ****1234\nTotal de ${palavra} no cartao R$ ${valor}\nVIA CLIENTE`;
+    const h = dia(12), depois = dia(-20), longe = dia(-40), velha = dia(400);
+    const votada = tres([canhoto(`${h.dm}/${dois((h.ano + 2) % 100)}`), canhoto(`${h.dm}/1076`), canhoto(`${h.dm}/2076`)]).fields.find(x => x.key === 'Data');
+    return {
+      certa: `${h.dm}/${h.ano}`,
+      milharSolto: nums('PADARIA EXEMPLO LTDA\nVIA CLIENTE\nCREDITO A VISTA 6 482,30\nMASTERCARD', 'cartao'),
+      milharComCifrao: nums('LOJA EXEMPLO\nVALOR R$ 1 234,56', 'cartao'),
+      desconto: tres([rasgado('desconto'), rasgado('descer'), rasgado('descer', '7,48')]).candidates,
+      comPalavra: tres(['LOJA EXEMPLO\nSUBTOTAL 50,00', 'LOJA EXEMPLO\nVALOR R$ 50,00', 'LOJA EXEMPLO\nVALOR R$ 50,80']).candidates,
+      anoFuturo: data(canhoto(`${h.dm}/${dois((h.ano + 2) % 100)}`)),
+      anoVelho: data(canhoto(`${h.dm}/1076`)),
+      votada: votada ? votada.val : '',
+      futura: data(canhoto(`${depois.dm}/${depois.ano}`)),
+      anoImpossivelLonge: data(canhoto(`${longe.dm}/2076`)),
+      velha: data(canhoto(`${velha.dm}/${velha.ano}`)), velhaCerta: `${velha.dm}/${velha.ano}`,
+      livre: data(`AVISO EXEMPLO\nReuniao marcada para ${depois.dm}/${depois.ano}`, 'livre'), livreCerta: `${depois.dm}/${depois.ano}`
+    };
+  });
+  check(r20.milharSolto.length === 0 && r20.milharComCifrao.join() === '1234.56' && r20.desconto.length === 0 && r20.comPalavra.includes(50),
+    `opções de valor: "6 482,30" sem "R$" não vira opção (${JSON.stringify(r20.milharSolto)}) e "R$ 1 234,56" continua (${JSON.stringify(r20.milharComCifrao)}); o total de desconto que duas leituras leram sem a palavra não é oferecido (${JSON.stringify(r20.desconto)}); a opção com palavra de valor continua (${JSON.stringify(r20.comPalavra)})`);
+  check(r20.anoFuturo === r20.certa && r20.anoVelho === r20.certa && r20.votada === r20.certa && r20.futura === '' && r20.anoImpossivelLonge === ''
+    && r20.velha === r20.velhaCerta && r20.livre === r20.livreCerta,
+    `data da compra: ano futuro "${r20.anoFuturo}", ano de mil anos atrás "${r20.anoVelho}" e três leituras com anos impossíveis "${r20.votada}" dão ${r20.certa}; data futura "${r20.futura}" e dia e mês de mais de seis meses com ano impossível "${r20.anoImpossivelLonge}" ficam vazios; data antiga possível continua (${r20.velha}); texto livre guarda a data futura (${r20.livre})`);
   await page.close();
 
   check(external.size === 0, 'nenhum pedido para fora do app' + (external.size ? ': ' + [...external].join(', ') : ''));
