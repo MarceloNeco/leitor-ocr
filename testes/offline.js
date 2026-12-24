@@ -1385,7 +1385,7 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
       // leitura; com duas letras trocadas, ou quando dois meses servem ("J9N": janeiro ou junho), fica sem data. E a
       // hora continua sendo a da linha da data
       mesLetras: [`${h.d}/${h.mes}/${h.ano}`, `${h.d}/2${h.mes.slice(1)}/${h.ano}`, `${h.d}-${h.mes}-${dois(h.ano % 100)}`].map(d => data(canhoto(d))),
-      mesIncerto: [`${h.d}/2${h.mes[1]}1/${h.ano}`, `${h.d}/J9N/${h.ano}`, `${h.d}/MA1/${h.ano}`].map(d => data(canhoto(d))),
+      mesIncerto: [`${h.d}/2${h.mes[1]}1/${h.ano}`, `${h.d}/J9N/${h.ano}`, `${h.d}/MA1/${h.ano}`, `${h.d}.${h.mes}.${h.ano}`].map(d => data(canhoto(d))),
       horaDoMes: (T.parseDocument(`VIA CLIENTE\nPEDIDO 12:00\nPADARIA EXEMPLO LTDA\n${h.d}/${h.mes}/${h.ano} 10:42:07\nVALOR R$ 23,45`, 'cartao').fields.find(x => x.key === 'Hora') || { val: '' }).val,
       // o ano em que as leituras discordam é o mais recente: duas leram o ano passado, uma leu este
       anoMaisRecente: dataDe(tres([canhoto(`${h.dm}/${h.ano - 1}`), canhoto(`${h.dm}/${h.ano - 1}`), canhoto(`${h.dm}/${h.ano}`)]))
@@ -1405,14 +1405,14 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   check(r20.pertoNaoTroca === r20.certa && r20.desempata.join() === [r20.certa, r20.outra].join() && r20.umaSoDePerto === '' && r20.outraLinha === r20.certa,
     `a releitura de perto não troca o dia que uma leitura do papel leu: "${r20.pertoNaoTroca}" (é ${r20.certa}, três releituras leram ${r20.outra}); desempata duas leituras que discordam: ${JSON.stringify(r20.desempata)}; duas releituras diferentes, sozinhas, não preenchem a data: "${r20.umaSoDePerto}"; e a releitura confirma a data que a leitura viu em outra linha do papel: "${r20.outraLinha}"`);
   check(r20.mesLetras.every(d => d === r20.certa) && r20.mesIncerto.every(d => d === '') && r20.horaDoMes === '10:42',
-    `data com o mês em letras: inteiro, com a primeira letra trocada e com traços dão ${r20.certa}: ${JSON.stringify(r20.mesLetras)}; duas letras trocadas e mês que serve para dois ("J9N", "MA1") ficam sem data: ${JSON.stringify(r20.mesIncerto)}; a hora é a da linha da data: "${r20.horaDoMes}"`);
+    `data com o mês em letras: inteiro, com a primeira letra trocada e com traços dão ${r20.certa}: ${JSON.stringify(r20.mesLetras)}; duas letras trocadas, mês que serve para dois ("J9N", "MA1") e separado por pontos (jeito de CNPJ) ficam sem data: ${JSON.stringify(r20.mesIncerto)}; a hora é a da linha da data: "${r20.horaDoMes}"`);
   await page.close();
   // a foto: nos três canhotos da mesa de mentira do teste 17, a linha da data é achada e relida (o texto relido traz a data pintada)
   page = await open();
   await send(page, [mesaCanhotos], 'auto', true);
   const relidas = await page.evaluate(() => papers.map(p => p.datas || []));
-  check(relidas.length === 3 && ['10/11/2026', '11/11/2026', '12/11/2026'].every((d, i) => relidas[i].filter(t => t.includes(d)).length >= 2),
-    `foto de três canhotos: a linha da data de cada um é relida de perto (${JSON.stringify(relidas.map(l => l.length))} releituras; com a data pintada: ${JSON.stringify(['10/11/2026', '11/11/2026', '12/11/2026'].map((d, i) => (relidas[i] || []).filter(t => t.includes(d)).length))})`);
+  check(relidas.length === 3 && ['10/11/2026', '11/11/2026', '12/11/2026'].every((d, i) => relidas[i].filter(t => t.includes(d)).length >= 2) && relidas.every(l => l.length === 3),
+    `foto de três canhotos: a linha da data de cada um é relida de perto, e só ela (a do CNPJ não: três releituras por canhoto) (${JSON.stringify(relidas.map(l => l.length))} releituras; com a data pintada: ${JSON.stringify(['10/11/2026', '11/11/2026', '12/11/2026'].map((d, i) => (relidas[i] || []).filter(t => t.includes(d)).length))})`);
   await page.close();
   page = await open();
   const ml = await send(page, [canhotoMesLetras], 'auto');
