@@ -8,6 +8,14 @@
 (function (L) {
   'use strict';
   const { detectDocType, decidirValor, goodWords } = L.texto;
+  // A leitura neural (outro leitor) leu este valor como o primeiro candidato dela? Sem leitura neural
+  // (navegador que não roda o leitor neural), não há o que conferir
+  const neuralLeu = (readings, tipo, valor) => {
+    const n = readings.find(r => r.bin === 'neural');
+    if (!n) return true;
+    const c = L.texto.parseDocument(n.text, tipo).candidatos;
+    return c.length > 0 && c[0].num === valor;
+  };
 
   // The OCR engine (Tesseract.js 5.1.1), its worker, core and the Portuguese
   // language file live in the site's own tesseract/ folder, so reading no
@@ -927,9 +935,14 @@
       }
       // valor fechado: só para depois de uma leitura em preto e branco. Duas leituras da mesma imagem
       // em tamanhos diferentes erram juntas (o "0" de miolo cheio lido "8": 52,08 num canhoto de
-      // 52,00); a em preto e branco, quando lê outro dígito, deixa o valor em dúvida (decidirValor)
-      if (wantsValue && decidirValor(readings, tipo, grandes).valor !== null
-        && (readings.some(r => r.bin === true) || !passes.slice(next).some(p => p[1] === true))) break;
+      // 52,00); a em preto e branco, quando lê outro dígito, deixa o valor em dúvida (decidirValor).
+      // E só dispensa a de contraste forte ('faixa') quando a leitura neural, que é outro leitor, leu o
+      // mesmo valor: a em preto e branco às vezes não lê valor nenhum, e é a de contraste forte que traz
+      // o vizinho de um dígito (medido nas fotos reais: sem isso, 2 valores errados preenchidos, nos dois
+      // únicos papéis em que a neural não confirmava). Sem leitura neural, fica como era
+      const fechado = wantsValue ? decidirValor(readings, tipo, grandes).valor : null;
+      if (fechado !== null && (readings.some(r => r.bin === true) || !passes.slice(next).some(p => p[1] === true))
+        && (neuralLeu(readings, tipo, fechado) || !passes.slice(next).some(p => p[1] === 'faixa'))) break;
       while (next < passes.length && done(passes[next])) next++;   // a de contraste forte pode já ter sido feita
       if (next >= passes.length) break;
       // Sem limite de tempo aqui: as leituras de conferência são poucas e contadas (as de `passes`). O

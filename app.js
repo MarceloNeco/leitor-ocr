@@ -10,7 +10,7 @@
     /* =========================================================
        APP CORE LOGIC & STATE
        ========================================================= */
-    const APP_VERSION = '0.9.14';
+    const APP_VERSION = '0.9.15';
     const APP_UPDATED = '24/12/2026';   // data desta versão
     // From the reading engine (leitura/texto.js)
     const ORDERED_FIELD_KEYS = Leitura.texto.CAMPOS;
