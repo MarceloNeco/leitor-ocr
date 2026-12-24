@@ -711,8 +711,8 @@
     const r = readings.filter(x => x.frame && x.words).sort((a, b) => goodWords(b) - goodWords(a))[0];
     if (!r) return [];
     const f = r.frame, ws = r.words.filter(w => w.bbox && w.text);
-    // palavra com cara de data ("15/10/26", "9/3") ou de hora ("14:07:32", "18H45"); o CNPJ ("000/0001") não entra
-    const alvos = ws.filter(w => /\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}|(?:^|\D)\d{1,2}\/\d{1,2}(?:\D|$)|\d{1,2}[:hH]\d{2}/.test(w.text));
+    // palavra com cara de data ("15/10/26", "9/3", "15/JAN/2026") ou de hora ("14:07:32", "18H45"); o CNPJ ("000/0001") não entra
+    const alvos = ws.filter(w => /\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}|(?:^|\D)\d{1,2}\/\d{1,2}(?:\D|$)|\d{1,2}[\/.\-][A-Za-z0-9]{3}[\/.\-]\d{2,4}|\d{1,2}[:hH]\d{2}/.test(w.text));
     const vistos = [], textos = [];
     await worker.setParameters({ tessedit_pageseg_mode: '7' });   // one line of text
     try {

@@ -189,6 +189,16 @@
     return agora - t(recente) <= 183 * DIA ? recente : 0;
   }
 
+  // A data com o mês em três letras ("15/JAN/2026", canhoto de algumas maquininhas) vira "15/01/2026". Vale com
+  // uma letra trocada pela leitura ("2UT"), se só um mês serve ("JU?" não: junho ou julho)
+  const MESES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+  function mesEmNumero(texto) {
+    return texto.replace(/\b(\d{2})([\/\.-])([A-Z0-9]{3})\2(\d{2}|\d{4})\b/g, (tudo, d, sep, m, a) => {
+      const serve = MESES.includes(m) ? [m] : MESES.filter(mes => [0, 1, 2].filter(i => mes[i] === m[i]).length === 2);
+      return serve.length === 1 ? `${d}/${String(MESES.indexOf(serve[0]) + 1).padStart(2, '0')}/${a}` : tudo;
+    });
+  }
+
   // Among all readings, the value most often read for a field (Data, Hora)
   function mostCommon(parsed, key, fallback) {
     const counts = {};
@@ -446,8 +456,9 @@
     // 3. Data: dd/mm/aaaa ou dd/mm/aa, only real dates; the most repeated wins
     const dates = {};
     const dateRe = /\b(\d{2})[\/\.-](\d{2})[\/\.-](\d{2,4})\b/g;
+    const textDatas = mesEmNumero(textUpper);
     let dm;
-    while ((dm = dateRe.exec(textUpper)) !== null) {
+    while ((dm = dateRe.exec(textDatas)) !== null) {
       let yr = dm[3];
       if (yr.length === 3) continue;
       if (yr.length === 2) yr = '20' + yr;
@@ -461,8 +472,8 @@
       else if (y < minYear || y > new Date().getFullYear() + 1) continue;
       if (!y) continue;
       const key = `${dm[1]}/${dm[2]}/${y}`;
-      const lineStart = textUpper.lastIndexOf('\n', dm.index) + 1;
-      const line = textUpper.slice(lineStart, textUpper.indexOf('\n', dm.index) === -1 ? undefined : textUpper.indexOf('\n', dm.index));
+      const lineStart = textDatas.lastIndexOf('\n', dm.index) + 1;
+      const line = textDatas.slice(lineStart, textDatas.indexOf('\n', dm.index) === -1 ? undefined : textDatas.indexOf('\n', dm.index));
       dates[key] = (dates[key] || 0) + (/EMISS|\bDATA\b|COMPRA|VENDA|PAGAMENTO/.test(line) ? 2 : 1);
     }
     const dateKeys = Object.keys(dates).sort((a, b) => dates[b] - dates[a]);
@@ -470,7 +481,7 @@
 
     // 4. Hora: hh:mm ou 13H25, preferably on the same line as the date
     const timeRe = /\b([01]?\d|2[0-3])[:Hh]([0-5]\d)\b/;
-    const dateLine = fieldsMap['Data'] ? lines.find(l => l.includes(fieldsMap['Data'].slice(0, 5))) : null;
+    const dateLine = fieldsMap['Data'] ? lines.find(l => mesEmNumero(l).includes(fieldsMap['Data'].slice(0, 5))) : null;
     const timeMatch = (dateLine && dateLine.match(timeRe)) || textUpper.match(timeRe);
     if (timeMatch) fieldsMap['Hora'] = `${timeMatch[1].padStart(2, '0')}:${timeMatch[2]}`;
 
