@@ -104,7 +104,7 @@
 //    data fora: o dia e o mês valem com o ano mais recente, se a data cair nos
 //    últimos seis meses; data futura não é data de compra; em texto livre nada muda.
 //    A linha da data é relida de perto (três tamanhos): a releitura confirma ou
-//    desempata o dia e o mês que as leituras do papel leram, nunca troca, e só
+//    desempata o dia e o mês que as leituras do papel viram, nunca traz outro, e só
 //    preenche sozinha com duas releituras iguais; o ano em que as leituras
 //    discordam é o mais recente. Na foto de três canhotos, a linha de cada um é achada.
 // Também avisa se a versão do sw.js não bate com a do index.html.
@@ -1342,6 +1342,8 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
       pertoNaoTroca: dataDe(T.buildResult([lida(canhoto(`${h.dm}/${h.ano}`)), lida(semData, true), lida(semData, 'faixa')], 'cartao', [], 0, [], [1, 2, 3].map(() => `${o.dm}/${dois(o.ano % 100)} 10:42:07`))),
       desempata: [h, o].map(d => dataDe(T.buildResult([lida(canhoto(`${h.dm}/${h.ano}`)), lida(canhoto(`${o.dm}/${o.ano}`), true), lida(semData, 'faixa')], 'cartao', [], 0, [], [1, 2].map(() => `${d.dm}/${dois(d.ano % 100)} 10:42:07`)))),
       outra: `${o.dm}/${o.ano}`,
+      // o papel com duas datas (entrada e saída): a leitura ficou com a primeira, mas viu a outra; três releituras confirmam a outra
+      outraLinha: dataDe(T.buildResult([lida(`VIA CLIENTE\nESTACIONAMENTO EXEMPLO LTDA\nENTRADA ${o.dm}/${o.ano} 10:42:07\nSAIDA ATE ${h.dm}/${h.ano} 12:00\nVALOR R$ 23,45`), lida(semData, true)], 'cartao', [], 0, [], [1, 2, 3].map(() => `SAIDA ATE ${h.dm}/${dois(h.ano % 100)} 12:00`))),
       umaSoDePerto: dataDe(T.buildResult([lida(semData), lida(semData, true)], 'cartao', [], 0, [], [`${h.dm}/${dois(h.ano % 100)} 10:42:07`, `${o.dm}/${dois(o.ano % 100)} 10:42:07`])),
       // o ano em que as leituras discordam é o mais recente: duas leram o ano passado, uma leu este
       anoMaisRecente: dataDe(tres([canhoto(`${h.dm}/${h.ano - 1}`), canhoto(`${h.dm}/${h.ano - 1}`), canhoto(`${h.dm}/${h.ano}`)]))
@@ -1354,8 +1356,8 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
     `data da compra: ano futuro "${r20.anoFuturo}", ano de mil anos atrás "${r20.anoVelho}" e três leituras com anos impossíveis "${r20.votada}" dão ${r20.certa}; data futura "${r20.futura}" e dia e mês de mais de seis meses com ano impossível "${r20.anoImpossivelLonge}" ficam vazios; data antiga possível continua (${r20.velha}); texto livre guarda a data futura (${r20.livre})`);
   check(r20.dePerto === r20.certa && r20.soDePerto === r20.certa && r20.semReler === r20.anoPassado && r20.anoMaisRecente === r20.certa,
     `linha da data relida de perto: o ano que três releituras leram (${r20.certa}) vale mais que o ano passado de duas leituras do papel: "${r20.dePerto}"; duas releituras iguais preenchem a data que nenhuma leitura leu: "${r20.soDePerto}"; sem releitura, vale o que as leituras leram (${r20.semReler}); entre leituras do papel, o ano em que discordam é o mais recente: "${r20.anoMaisRecente}"`);
-  check(r20.pertoNaoTroca === r20.certa && r20.desempata.join() === [r20.certa, r20.outra].join() && r20.umaSoDePerto === '',
-    `a releitura de perto não troca o dia que uma leitura do papel leu: "${r20.pertoNaoTroca}" (é ${r20.certa}, três releituras leram ${r20.outra}); desempata duas leituras que discordam: ${JSON.stringify(r20.desempata)}; e duas releituras diferentes, sozinhas, não preenchem a data: "${r20.umaSoDePerto}"`);
+  check(r20.pertoNaoTroca === r20.certa && r20.desempata.join() === [r20.certa, r20.outra].join() && r20.umaSoDePerto === '' && r20.outraLinha === r20.certa,
+    `a releitura de perto não troca o dia que uma leitura do papel leu: "${r20.pertoNaoTroca}" (é ${r20.certa}, três releituras leram ${r20.outra}); desempata duas leituras que discordam: ${JSON.stringify(r20.desempata)}; duas releituras diferentes, sozinhas, não preenchem a data: "${r20.umaSoDePerto}"; e a releitura confirma a data que a leitura viu em outra linha do papel: "${r20.outraLinha}"`);
   await page.close();
   // a foto: nos três canhotos da mesa de mentira do teste 17, a linha da data é achada e relida (o texto relido traz a data pintada)
   page = await open();
