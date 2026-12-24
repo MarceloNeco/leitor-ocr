@@ -1371,6 +1371,9 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
         vendedor: loja([['CUPOM FISCAL', 90], ['VENDEDOR: 123 FULANO DE TAL EXEMPLO', 87], ['VALOR TOTAL R$ 10,00', 90]]),
         duasLinhas: loja([['EXEMPLO COMERCIO E SERVICOS DE', 68], ['ALIMENTACAO LTDA', 94], ['RUA DAS FLORES, 100', 90]]),
         semJuntar: loja([['XYZAL Í DOS', 62], ['SA ; CONE', 22]]),
+        // a borda do papel lida como letra solta: com acento, no começo ou no fim, sai sempre; sem acento no fim, só
+        // quando outra leitura viu o nome sem ela ("CASA VITAMINA C" continua inteiro)
+        borda: [loja([['Õ CASA MODELO', 66]]), loja([['CASA MODELO À', 74]]), loja([['CASA MODELO A', 68]], [['CASA MODELO', 60]]), loja([['CASA VITAMINA C', 80]])],
         saBemLido: loja([['RUA DAS FLORES, 100', 90], ['MAGAZINE EXEMPLO SA', 80], ['OUTRA LINHA QUALQUER', 85]]),
         meBemLido: loja([['MARIA EXEMPLO ME', 75], ['RUA DAS FLORES, 100', 90]])
       },
@@ -1423,6 +1426,8 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   check(r20.lojas.ruido === 'EXEMPLO MODAS' && r20.lojas.rotulo === 'CASA MODELO' && r20.lojas.vendedor === '' && r20.lojas.duasLinhas === 'EXEMPLO COMERCIO E SERVICOS DE ALIMENTACAO LTDA' && r20.lojas.semJuntar !== 'XYZAL Í DOS SA ; CONE'
     && r20.lojas.saBemLido === 'MAGAZINE EXEMPLO SA' && r20.lojas.meBemLido === 'MARIA EXEMPLO ME',
     `nome da loja: "SA" e "ME" de linha mal lida não ganham ("${r20.lojas.ruido}"), o rótulo "OPERAÇÃO" não é a loja ("${r20.lojas.rotulo}"), a linha do vendedor nunca é ("${r20.lojas.vendedor}"), a razão social em duas linhas sai inteira ("${r20.lojas.duasLinhas}"), mas duas linhas não se juntam por um "SA" mal lido ("${r20.lojas.semJuntar}"); e de linha bem lida "SA" e "ME" continuam valendo ("${r20.lojas.saBemLido}", "${r20.lojas.meBemLido}")`);
+  check(r20.lojas.borda.join('|') === 'CASA MODELO|CASA MODELO|CASA MODELO|CASA VITAMINA C',
+    `nome da loja com a borda do papel lida como letra solta ("Õ CASA MODELO", "CASA MODELO À", "CASA MODELO A" com outra leitura sem o "A"): ${JSON.stringify(r20.lojas.borda.slice(0, 3))}; "CASA VITAMINA C" continua inteiro: "${r20.lojas.borda[3]}"`);
   check(r20.mesLetras.every(d => d === r20.certa) && r20.mesIncerto.every(d => d === '') && r20.horaDoMes === '10:42',
     `data com o mês em letras: inteiro, com a primeira letra trocada e com traços dão ${r20.certa}: ${JSON.stringify(r20.mesLetras)}; duas letras trocadas, mês que serve para dois ("J9N", "MA1") e separado por pontos (jeito de CNPJ) ficam sem data: ${JSON.stringify(r20.mesIncerto)}; a hora é a da linha da data: "${r20.horaDoMes}"`);
   await page.close();
