@@ -113,19 +113,20 @@
         // empresa: a linha embaralhada "SA EB A)" ganhava da loja lida inteira mais abaixo
         const tipoEmpresa = l.conf >= 40 ? text : text.replace(/\b(?:S\.?\/?A\.?|CIA|ME|EPP)(?=\s|$)/g, ' ');
         if (ESTAB_CLUE.test(tipoEmpresa)) score += 2;
-        if (ESTAB_LEGAL.test(tipoEmpresa)) score += 2;
+        const legal = ESTAB_LEGAL.test(tipoEmpresa);
+        if (legal) score += 2;
         if (i < 12 && l.conf >= 60) score += Math.max(0, 2 - rank++);   // the first lines at the top (read with confidence: the top of a photo is often the table)
         const near = [lines[i + 1], lines[i + 2], lines[i - 1]].filter(Boolean).map(x => x.text.toUpperCase());
         if (near.some(x => /CNPJ|\d{2}\.\d{3}\.\d{3}\/\d{4}/.test(x))) score += 1.5;
         if (i < 8) score += 1;
         if (tokens.length === 1 && text.length < 6) score -= 1;
-        cands.push({ text, score, r, i });
+        cands.push({ text, score, r, i, legal });
       });
     });
     // A razão social que quebra de linha ("... COMERCIO E SERVICOS DE" e, embaixo, "ALIMENTACAO LTDA"): as duas
     // linhas da mesma leitura valem juntas, e ganham da metade de baixo sozinha
     cands.filter(c => /\s(?:DE|DO|DA|DOS|DAS|E)$/.test(c.text)).forEach(c => {
-      const baixo = cands.find(n => n.r === c.r && n.i === c.i + 1 && ESTAB_LEGAL.test(n.text));
+      const baixo = cands.find(n => n.r === c.r && n.i === c.i + 1 && n.legal);
       if (baixo && c.text.length + baixo.text.length < 72) cands.push({ text: c.text + ' ' + baixo.text, score: Math.max(c.score, baixo.score) + 1 });
     });
     const best = cands.reduce((b, c) => !b || c.score > b.score ? c : b, null);
