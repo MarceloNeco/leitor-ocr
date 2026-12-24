@@ -841,6 +841,8 @@ As 13 fotos reais (48 papéis), medidas no mesmo dia na 0.9.14 (que lê igual à
 
 Da 0.9.14 para a 0.9.15 mudaram **só os dois papéis errados**: um voltou a ficar em dúvida com o valor certo entre as opções, o outro voltou a ficar vazio. Nenhum outro papel mudou em nenhum campo. A leitura a mais foi feita em 3 papéis (os dois errados e um certo, que continuou certo). Tempo das 13 fotos: 875 → 944 segundos, com a máquina dividida com a bateria de testes nas duas rodadas (é mais variação que custo: são 3 leituras a mais em 48 papéis).
 
+**Nas 7 fotos da outra conversa** (30 papéis, 27 com valor no gabarito; medição dela, 24/12/2026), 0.9.13 → 0.9.15: **nenhum papel mudou em nenhum campo** (0 de 30). Valor certo 15 → 15; em dúvida com o valor certo entre as opções 4 → 4; em dúvida sem o certo ou vazio 8 → 8; errado 0 → 0; datas preenchidas 23 → 23; lojas iguais. O conserto não custou nenhum acerto nos dois conjuntos de fotos.
+
 `testes/offline.js`: **147 de 147** (eram 143). Teste 21: com o leitor neural trocado por um dublê, a leitura de contraste forte é feita quando ele não leu valor nenhum e quando leu outro valor, continua dispensada quando ele leu o mesmo valor, e sem leitor neural fica como antes.
 
 ## Pendências conhecidas (ninguém pediu ainda)
