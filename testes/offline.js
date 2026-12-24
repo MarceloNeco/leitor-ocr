@@ -1718,6 +1718,35 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   check(codigos.tentativas === 4 && codigos.lidos.join() === 'ITF',
     `código que só sai na quarta tentativa, num aparelho lento: ${codigos.tentativas} tentativas feitas, lido ${JSON.stringify(codigos.lidos)} (são 4 tentativas e o código ITF)`);
 
+  // O segundo leitor (neural) e a última leitura de conferência, a de contraste forte ('faixa'). Com o valor fechado
+  // ela é pulada; mas duas leituras do Tesseract da mesma imagem erram juntas, a em preto e branco pode não ler
+  // valor nenhum, e era a de contraste forte que deixava o valor em dúvida (medido nas fotos reais: 2 valores
+  // errados preenchidos na 0.9.13, nos dois únicos papéis em que o neural não tinha lido o valor). Ela só pode ser
+  // pulada quando o neural, que é outro leitor, leu o mesmo valor. O neural é trocado por um dublê.
+  const comNeural = async texto => {
+    const pg = await open();
+    await pg.evaluate(async texto => {
+      await Leitura.precisa('foto');
+      Leitura.neural.ler = async () => texto === null ? null
+        : { text: texto, lines: texto.split('\n').map(t => ({ text: t, conf: 95 })), words: texto.split(/\s+/).map(t => ({ text: t, confidence: 95 })), conf: 95 };
+    }, texto);
+    const r = await send(pg, [viaAviso], 'cartao'), lidas = await feitas(pg);
+    await pg.close();
+    return { valor: r.values[0] || '-', faixa: lidas.filter(l => l.split('/')[1] === 'faixa').length, neural: lidas.filter(l => l.split('/')[1] === 'neural').length };
+  };
+  const nSemValor = await comNeural('VIA CLIENTE\nLOJA EXEMPLO LTDA\nMASTERCARD CREDITO');
+  const nOutroValor = await comNeural('VIA CLIENTE\nLOJA EXEMPLO LTDA\nVALOR R$ 12,34');
+  const nConfirma = await comNeural('VIA CLIENTE\nLOJA EXEMPLO LTDA\nVALOR R$ 60,00');
+  const nAusente = await comNeural(null);
+  check(nSemValor.neural === 1 && nSemValor.faixa === 1 && nSemValor.valor === 'R$ 60,00',
+    `valor fechado pelo primeiro leitor, mas o neural não leu valor nenhum: a leitura de contraste forte não é pulada (${nSemValor.faixa} feita; Valor=${nSemValor.valor})`);
+  check(nOutroValor.neural === 1 && nOutroValor.faixa === 1 && nOutroValor.valor === 'R$ 60,00',
+    `valor fechado pelo primeiro leitor, mas o neural leu outro valor: a leitura de contraste forte não é pulada (${nOutroValor.faixa} feita; Valor=${nOutroValor.valor})`);
+  check(nConfirma.neural === 1 && nConfirma.faixa === 0 && nConfirma.valor === 'R$ 60,00',
+    `o neural leu o mesmo valor: a leitura de contraste forte continua dispensada (${nConfirma.faixa} feita; Valor=${nConfirma.valor})`);
+  check(nAusente.neural === 0 && nAusente.faixa === 0 && nAusente.valor === 'R$ 60,00',
+    `sem leitor neural (navegador antigo), fica como antes: valor fechado, sem a leitura de contraste forte (${nAusente.faixa} feita; Valor=${nAusente.valor})`);
+
   // 22. diretriz da plataforma: arquivos mestres, tela sem script dentro, cabeçalho de segurança e manifesto
   const soma = f => crypto.createHash('sha256').update(fs.readFileSync(path.join(REPO, f))).digest('hex');
   // cópias dos mestres do rootify-one: quem atualizar a cópia troca aqui a versão e a soma (nunca editar a cópia)
