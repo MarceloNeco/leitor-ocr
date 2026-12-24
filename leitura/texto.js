@@ -541,7 +541,9 @@
     };
     lines.forEach(raw => {
       lineNo++;
-      const line = raw.replace(/\b(?:R|H|K|P)\s?[$S5§&]{1,2}(?=\s*[:\d])/g, 'R$');   // R$ mal lido (RS, R5, H$...)
+      // R$ mal lido (RS, R5, H$...). O 5 só faz as vezes do "$" logo depois da letra: depois de um "$" ele é
+      // do valor ("R$58,40" saía "R$8,40")
+      const line = raw.replace(/\b(?:R|H|K|P)\s?(?:[$S§&]{1,2}|5[$S§&]?)(?=\s*[:\d])/g, 'R$');
       const fora = !!(def.ignorar && def.ignorar.test(line));
       if (fora && !ignorados) return;
       const clean = line
