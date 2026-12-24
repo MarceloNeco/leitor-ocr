@@ -18,6 +18,7 @@
   let pronto = null;
   function iniciar() {
     return pronto || (pronto = (async () => {
+      if (typeof WebAssembly === 'undefined') throw new Error('sem WebAssembly');
       if (!window.ort) await L.carregarScript('libs/onnx/ort.wasm.min.js');
       const ort = window.ort;
       ort.env.wasm.wasmPaths = L.url('libs/onnx/');
@@ -32,7 +33,14 @@
       // índice 0 é o "vazio" do CTC; o espaço é o último
       const chars = [''].concat(dic.split('\n').filter((c, i, a) => c !== '' || i < a.length - 1)).concat([' ']);
       return { ort, det, rec, chars };
-    })().catch(e => { pronto = null; console.warn('Leitor neural indisponível:', e); return null; }));
+    })().catch(e => {
+      // O navegador recusa o WebAssembly (aparelho antigo, ou o cabeçalho de segurança sem a permissão
+      // 'wasm-unsafe-eval' num navegador que não a conhece): não adianta tentar de novo a cada papel.
+      // Outras falhas (arquivo que não baixou, falta de memória) tentam de novo no próximo papel
+      if (!/sem WebAssembly|Refused to compile|unsafe-eval|CompileError/i.test(String((e && e.message) || e))) pronto = null;
+      console.warn('Leitor neural indisponível:', e);
+      return null;
+    }));
   }
 
   // Pixels do canvas em tensor [1,3,h,w], canais na ordem B,G,R (como o PaddleOCR treina)

@@ -7,7 +7,7 @@
     "pt": "Lê comprovantes de maquininha, notas, contas, boletos, extratos e outros documentos pela câmera ou por arquivo, no próprio navegador. É um app instalável (a tela do Leitor de Comprovantes) e também o motor de leitura que outros apps da plataforma carregam (Leitura.*). Sem build, sem login e sem banco: tudo fica no aparelho.",
     "en": "Reads card-machine receipts, invoices, bills, payment slips, statements and other documents from the camera or a file, in the browser itself. It is an installable app (the receipt reader screen) and also the reading engine other platform apps load (Leitura.*). No build, no login and no database: everything stays on the device."
   },
-  "versao": "0.9.15",
+  "versao": "0.9.16",
   "atualizado": "2026-12-24",
   "repositorio": { "github": "MarceloNeco/leitor-ocr", "visibilidade": "publico", "branch": "main" },
   "hospedagem": { "tipo": "github-pages", "url": "https://solverone.com.br/leitor-ocr/", "protegido_por": [] },
