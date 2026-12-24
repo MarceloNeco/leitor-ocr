@@ -110,6 +110,8 @@
 //    desempata o dia e o mês que as leituras do papel viram, nunca traz outro, e só
 //    preenche sozinha com duas releituras iguais; o ano em que as leituras
 //    discordam é o mais recente. Na foto de três canhotos, a linha de cada um é achada.
+//    O mês em letras ("15/JAN/2026") vale inteiro e com uma letra trocada pela leitura,
+//    se só um mês serve; na foto, a linha dessa data também é relida.
 // 21. Aparelho lento (cada leitura do OCR leva 13 segundos no relógio do app): na
 //    foto de um canhoto de lado junto de uma área clara sem texto (a primeira leitura
 //    pega a área clara, e a posição certa é a última das quatro), a procura da posição
@@ -376,6 +378,12 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   // o mesmo canhoto com um valor que começa com 5 e o "R$" colado nele (teste 12)
   const diagonalCinquenta = await shot(girado(slipGrande('58,40', 'PADARIA EXEMPLO LTDA', '09:12'), 25, 900), 'diagonal-cinquenta.png');
   const deLado = await shot(girado(slipGrande('23.00'), 90), 'de-lado.png');
+  // canhoto com o mês da data em letras e sem hora na linha (teste 20); a data é de doze dias atrás
+  const dozeDias = new Date(Date.now() - 12 * 86400000), dd = String(dozeDias.getDate()).padStart(2, '0');
+  const mesLetras = { impresso: `${dd}/${['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'][dozeDias.getMonth()]}/${dozeDias.getFullYear()}`,
+    certa: `${dd}/${String(dozeDias.getMonth() + 1).padStart(2, '0')}/${dozeDias.getFullYear()}` };
+  const canhotoMesLetras = await shot(`<div style="width:520px;padding:40px 30px;font:bold 26px monospace;color:#111;background:#fff;line-height:1.6;">
+    VIA CLIENTE (1)<br>PADARIA EXEMPLO LTDA<br>DATA ${mesLetras.impresso}<br>CREDITO A VISTA<br>MASTERCARD ****1234<br>VALOR R$ 23,45<br>AUT 654321 NSU 000123</div>`, 'mes-letras.png');
   // cartões de crédito de mentira (números de teste públicos das bandeiras), para o teste 16
   const cartaoHtml = (num, nome, val, banco, marca, fundo, cor) => `<div style="width:856px;height:540px;border-radius:36px;background:${fundo};position:relative;font-family:'DejaVu Sans Mono',monospace">
     <div style="position:absolute;left:50px;top:40px;font:bold 40px sans-serif;color:${cor}">${banco}</div>
@@ -1332,7 +1340,8 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
     const nums = (texto, tipo) => T.parseDocument(texto, tipo).candidatos.map(c => c.num);
     const tres = textos => T.buildResult(textos.map((t, i) => lida(t, [false, true, 'faixa'][i])), 'cartao', [], 0);
     const dois = n => String(n).padStart(2, '0');
-    const dia = n => { const d = new Date(Date.now() - n * 86400000); return { dm: dois(d.getDate()) + '/' + dois(d.getMonth() + 1), ano: d.getFullYear() }; };
+    const MESES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+    const dia = n => { const d = new Date(Date.now() - n * 86400000); return { dm: dois(d.getDate()) + '/' + dois(d.getMonth() + 1), ano: d.getFullYear(), d: dois(d.getDate()), mes: MESES[d.getMonth()] }; };
     const canhoto = d => `VIA CLIENTE\nPADARIA EXEMPLO LTDA\n${d} 10:42:07 AUT 123456\nVALOR R$ 23,45`;
     const data = (texto, tipo = 'cartao') => { const f = T.parseDocument(texto, tipo).fields.find(x => x.key === 'Data'); return f ? f.val : ''; };
     const rasgado = (palavra, valor = '7,45') => `SUPER EXEMPLO\nCARTAO ****1234\nTotal de ${palavra} no cartao R$ ${valor}\nVIA CLIENTE`;
@@ -1371,6 +1380,12 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
       // o papel com duas datas (entrada e saída): a leitura ficou com a primeira, mas viu a outra; três releituras confirmam a outra
       outraLinha: dataDe(T.buildResult([lida(`VIA CLIENTE\nESTACIONAMENTO EXEMPLO LTDA\nENTRADA ${o.dm}/${o.ano} 10:42:07\nSAIDA ATE ${h.dm}/${h.ano} 12:00\nVALOR R$ 23,45`), lida(semData, true)], 'cartao', [], 0, [], [1, 2, 3].map(() => `SAIDA ATE ${h.dm}/${dois(h.ano % 100)} 12:00`))),
       umaSoDePerto: dataDe(T.buildResult([lida(semData), lida(semData, true)], 'cartao', [], 0, [], [`${h.dm}/${dois(h.ano % 100)} 10:42:07`, `${o.dm}/${dois(o.ano % 100)} 10:42:07`])),
+      // o mês em letras ("15/JAN/2026", canhoto de algumas maquininhas): vale inteiro e com a primeira letra trocada pela
+      // leitura; com duas letras trocadas, ou quando dois meses servem ("J9N": janeiro ou junho), fica sem data. E a
+      // hora continua sendo a da linha da data
+      mesLetras: [`${h.d}/${h.mes}/${h.ano}`, `${h.d}/2${h.mes.slice(1)}/${h.ano}`, `${h.d}-${h.mes}-${dois(h.ano % 100)}`].map(d => data(canhoto(d))),
+      mesIncerto: [`${h.d}/2${h.mes[1]}1/${h.ano}`, `${h.d}/J9N/${h.ano}`, `${h.d}/MA1/${h.ano}`].map(d => data(canhoto(d))),
+      horaDoMes: (T.parseDocument(`VIA CLIENTE\nPEDIDO 12:00\nPADARIA EXEMPLO LTDA\n${h.d}/${h.mes}/${h.ano} 10:42:07\nVALOR R$ 23,45`, 'cartao').fields.find(x => x.key === 'Hora') || { val: '' }).val,
       // o ano em que as leituras discordam é o mais recente: duas leram o ano passado, uma leu este
       anoMaisRecente: dataDe(tres([canhoto(`${h.dm}/${h.ano - 1}`), canhoto(`${h.dm}/${h.ano - 1}`), canhoto(`${h.dm}/${h.ano}`)]))
     };
@@ -1388,6 +1403,8 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
     `linha da data relida de perto: o ano que três releituras leram (${r20.certa}) vale mais que o ano passado de duas leituras do papel: "${r20.dePerto}"; duas releituras iguais preenchem a data que nenhuma leitura leu: "${r20.soDePerto}"; sem releitura, vale o que as leituras leram (${r20.semReler}); entre leituras do papel, o ano em que discordam é o mais recente: "${r20.anoMaisRecente}"`);
   check(r20.pertoNaoTroca === r20.certa && r20.desempata.join() === [r20.certa, r20.outra].join() && r20.umaSoDePerto === '' && r20.outraLinha === r20.certa,
     `a releitura de perto não troca o dia que uma leitura do papel leu: "${r20.pertoNaoTroca}" (é ${r20.certa}, três releituras leram ${r20.outra}); desempata duas leituras que discordam: ${JSON.stringify(r20.desempata)}; duas releituras diferentes, sozinhas, não preenchem a data: "${r20.umaSoDePerto}"; e a releitura confirma a data que a leitura viu em outra linha do papel: "${r20.outraLinha}"`);
+  check(r20.mesLetras.every(d => d === r20.certa) && r20.mesIncerto.every(d => d === '') && r20.horaDoMes === '10:42',
+    `data com o mês em letras: inteiro, com a primeira letra trocada e com traços dão ${r20.certa}: ${JSON.stringify(r20.mesLetras)}; duas letras trocadas e mês que serve para dois ("J9N", "MA1") ficam sem data: ${JSON.stringify(r20.mesIncerto)}; a hora é a da linha da data: "${r20.horaDoMes}"`);
   await page.close();
   // a foto: nos três canhotos da mesa de mentira do teste 17, a linha da data é achada e relida (o texto relido traz a data pintada)
   page = await open();
@@ -1395,6 +1412,12 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   const relidas = await page.evaluate(() => papers.map(p => p.datas || []));
   check(relidas.length === 3 && ['10/11/2026', '11/11/2026', '12/11/2026'].every((d, i) => relidas[i].filter(t => t.includes(d)).length >= 2),
     `foto de três canhotos: a linha da data de cada um é relida de perto (${JSON.stringify(relidas.map(l => l.length))} releituras; com a data pintada: ${JSON.stringify(['10/11/2026', '11/11/2026', '12/11/2026'].map((d, i) => (relidas[i] || []).filter(t => t.includes(d)).length))})`);
+  await page.close();
+  page = await open();
+  const ml = await send(page, [canhotoMesLetras], 'auto');
+  const relidaMes = await page.evaluate(() => (papers[0].datas || []).length);
+  check(ml.fields[0].Data === mesLetras.certa && relidaMes >= 1,
+    `foto de um canhoto com o mês em letras ("${mesLetras.impresso}", sem hora na linha): Data=${ml.fields[0].Data || '-'} (é ${mesLetras.certa}); a linha da data foi relida de perto (${relidaMes} releituras)`);
   await page.close();
 
   // 21. Aparelho lento: o relógio do app anda 13 segundos a cada leitura do OCR (mais que os limites de tempo que a
