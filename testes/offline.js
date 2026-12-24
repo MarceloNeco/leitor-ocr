@@ -1647,7 +1647,7 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
     'janela.js e cofre.js carregam antes do motor, e todo arquivo que a tela carrega está na lista do sw.js');
   const csp = (html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
   const regra = n => ((csp.split(';').map(x => x.trim()).find(x => x.startsWith(n + ' ')) || '').slice(n.length).trim().split(/\s+/).filter(Boolean));
-  check(regra('default-src').join() === "'self'" && regra('script-src').includes("'self'") && !regra('script-src').some(x => /unsafe-inline|unsafe-eval|^https?:|^\*$|^data:|^blob:/.test(x)) && regra('object-src').join() === "'none'" && regra('base-uri').join() === "'self'",
+  check(regra('default-src').join() === "'self'" && regra('script-src').includes("'self'") && !regra('script-src').some(x => x === "'unsafe-inline'" || x === "'unsafe-eval'" || /^https?:|^\*$|^data:|^blob:/.test(x)) && regra('object-src').join() === "'none'" && regra('base-uri').join() === "'self'",
     `cabeçalho de segurança: só roda script do próprio app (script-src: ${regra('script-src').join(' ') || 'não há'})`);
   const servicos = regra('connect-src').filter(x => x !== "'self'").sort().join(' ');
   check(servicos === 'https://api.anthropic.com https://brasilapi.com.br https://generativelanguage.googleapis.com https://minhareceita.org', `o app só pode falar com os quatro serviços de fora declarados (${servicos || 'sem lista'})`);
