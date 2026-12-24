@@ -911,6 +911,40 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
     `versão nova: sem faixa na primeira visita=${naPrimeira === 0}, a versão nova assumiu no meio da leitura=${chegou}, sem faixa enquanto lia=${semFaixaLendo}, faixa quando a leitura terminou=${esperou}, "Depois" fechou=${fechou}, "Atualizar" recarregou=${recarregou}`);
   await tela.close();
 
+  // 10b. aparelho sem espaço: guardar as partes pesadas é um extra. Com internet, a foto é lida mesmo assim
+  // (a cópia que não cabia derrubava o próprio arquivo, e a leitura dava "Não consegui ler"); e "Guardar tudo"
+  // diz que faltou espaço, em vez de dizer que guardou ou de culpar a internet
+  const cheio = await browser.newContext();
+  await cheio.route(() => true, route => {
+    const url = route.request().url();
+    if (url.startsWith(base)) return route.continue();
+    external.add(url.split('?')[0]); return route.abort();
+  });
+  page = await cheio.newPage();
+  page.on('pageerror', e => logs.push('pageerror: ' + e.message));
+  await page.goto(base + 'index.html');
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 60000 });
+  await page.waitForTimeout(800);
+  // o básico já está guardado; daqui em diante não cabe mais nada (o limite passa a ser o que já está em uso)
+  const emUso = await page.evaluate(async () => (await navigator.storage.estimate()).usage);
+  await (await cheio.newCDPSession(page)).send('Storage.overrideQuotaForOrigin', { origin: new URL(base).origin, quotaSize: emUso });
+  await page.setInputFiles('#fileInputGallery', [viaAviso]);
+  await page.waitForSelector('#docTypeDialog[open]', { timeout: 60000 });
+  await page.click('#docTypeDialog button[data-tipo="cartao"]');
+  const semEspaco = await Promise.race([
+    page.waitForFunction(() => document.getElementById('fieldsEditorCard').style.display === 'flex', null, { timeout: 240000 }).then(() => fieldsOf(page)).then(f => f.Valor || '-'),
+    page.waitForSelector('.toast-msg.err', { timeout: 240000 }).then(e => e.textContent()).then(t => 'aviso de erro: ' + t.trim()),
+  ]).catch(() => 'nada em 4 minutos');
+  check(semEspaco === 'R$ 60,00', `aparelho sem espaço para guardar as partes pesadas: com internet, a foto é lida mesmo assim: ${semEspaco}`);
+  await page.click('.nav-tab-btn[data-tab="tab-settings"]');
+  await page.waitForSelector('#btnSaveAllOffline', { state: 'visible', timeout: 60000 });
+  await page.click('#btnSaveAllOffline');
+  const avisoGuardar = await page.locator('.toast-msg', { hasText: /guard|espaço/i }).first().textContent({ timeout: 180000 }).then(t => t.trim()).catch(() => 'nenhum aviso');
+  const guardadas = await page.$$eval('#offlineParts li', ls => ls.filter(l => l.textContent.includes('✅')).length);
+  check(/espaço/i.test(avisoGuardar) && !/Tudo guardado/i.test(avisoGuardar) && guardadas < 4,
+    `aparelho sem espaço: "Guardar tudo" diz que faltou espaço (${guardadas} de 4 partes guardadas): ${avisoGuardar}`);
+  await cheio.close();
+
   // 11. loja e produtos; prints com aviso repetido e o canhoto da mesma compra
   page = await open();
   const c1 = await send(page, [cupomRede], 'auto');
