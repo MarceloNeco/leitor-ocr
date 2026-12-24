@@ -134,8 +134,9 @@
 //    dela e carrega o cofre antes do motor; o cabeçalho de segurança só deixa
 //    rodar script do próprio app e só deixa o app falar com os quatro serviços
 //    de fora declarados (script injetado não roda, pedido para outro endereço
-//    não sai), sem nenhuma recusa no uso normal; o arquitetura.json passa no
-//    conferidor da plataforma e o código bate com ele.
+//    não sai), sem nenhuma recusa no uso normal; num navegador que não aceita
+//    a permissão de WebAssembly do cabeçalho, a foto é lida assim mesmo; o
+//    arquitetura.json passa no conferidor da plataforma e o código bate com ele.
 // Também avisa se a versão do sw.js não bate com a do app.js.
 
 const fs = require('fs');
@@ -1673,6 +1674,33 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   external.delete('https://endereco-de-fora.example/levar');
   check(invasao.cofre && invasao.janela, 'a tela carrega a janela comum e o cofre comum da plataforma');
   check(violacoes.length === 0, 'nenhuma recusa do cabeçalho de segurança no uso normal do app' + (violacoes.length ? ': ' + [...new Set(violacoes)].join(' | ') : ''));
+  // navegador mais antigo, que não conhece a permissão de WebAssembly do cabeçalho ('wasm-unsafe-eval') e por isso
+  // a ignora: o leitor de fotos tem de funcionar assim mesmo (ele roda num arquivo próprio do app, fora da regra da
+  // página), em vez de ficar parado sem aviso. O teste serve a mesma tela sem essa permissão.
+  const antigo = await browser.newContext({ serviceWorkers: 'block' });
+  await antigo.route(() => true, async route => {
+    const url = route.request().url();
+    if (!url.startsWith(base)) { external.add(url.split('?')[0]); return route.abort(); }
+    if (!/\/index\.html$/.test(url.split('?')[0])) return route.continue();
+    const resposta = await route.fetch();
+    return route.fulfill({ response: resposta, body: (await resposta.text()).replace("script-src 'self' 'wasm-unsafe-eval'", "script-src 'self'") });
+  });
+  const recusasAntigo = [];
+  await antigo.exposeBinding('__violou', (fonte, v) => { recusasAntigo.push(v); });
+  await antigo.addInitScript(() => document.addEventListener('securitypolicyviolation', e => { try { window.__violou(`${e.violatedDirective} ${e.blockedURI || ''}`.trim()); } catch (err) { /* segue */ } }));
+  const pgAntigo = await antigo.newPage();
+  pgAntigo.on('pageerror', e => logs.push('pageerror: ' + e.message));
+  await pgAntigo.goto(base + 'index.html');
+  const semPermissao = await pgAntigo.$eval('meta[http-equiv="Content-Security-Policy"]', m => !m.content.includes('wasm-unsafe-eval'));
+  await pgAntigo.setInputFiles('#fileInputGallery', [viaAviso]);
+  await pgAntigo.waitForSelector('#docTypeDialog[open]', { timeout: 60000 });
+  await pgAntigo.click('#docTypeDialog button[data-tipo="cartao"]');
+  pgAntigo.waitForSelector('#papersDialog[open]', { timeout: 120000 }).then(() => pgAntigo.click('#btnPapersOne')).catch(() => {});
+  const leuAntigo = await pgAntigo.waitForFunction(() => document.getElementById('fieldsEditorCard').style.display === 'flex', null, { timeout: 120000 }).then(() => true, () => false);
+  const valorAntigo = leuAntigo ? (await fieldsOf(pgAntigo)).Valor : '(a leitura não terminou em 2 minutos)';
+  check(semPermissao && valorAntigo === 'R$ 60,00' && recusasAntigo.length === 0, `em navegador que não aceita a permissão de WebAssembly do cabeçalho, a foto é lida assim mesmo: Valor=${valorAntigo}${semPermissao ? '' : ' (o teste não tirou a permissão)'}`
+    + (recusasAntigo.length ? '; recusas: ' + [...new Set(recusasAntigo)].join(' | ') : ''));
+  await antigo.close();
   const conferir = (...a) => existe('testes/arquitetura.js') ? require('child_process').spawnSync(process.execPath, [path.join(REPO, 'testes/arquitetura.js'), ...a], { encoding: 'utf8' }) : { status: -1, stdout: '', stderr: '' };
   const conf1 = conferir(), conf2 = conferir('--codigo-estrito');
   let manifesto = {};
