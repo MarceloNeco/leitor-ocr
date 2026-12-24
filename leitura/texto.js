@@ -71,7 +71,7 @@
   // engine read with confidence that looks like a business name (LTDA,
   // RESTAURANTE, POSTO...), comes after "COMPRA" (Stone) or sits next to
   // the CNPJ, and is not an address, a city, a card brand or a label.
-  const ESTAB_SKIP = /VIA\s?CLIENTE|VIA DO CLIENTE|\bV\S{1,3}\s+C[LI1]\S{0,2}[EI]N\S{0,2}E\b|\bN\.\s?ESTAB|\bN\s?ESTAB\.|COMPROVANTE|CUPOM|DANFE|NFC-?E|DOCU|AUXILIAR|NOTA FISCAL|FISCAL|ELETR[OÔ]NIC|PROTOCOLO|CONSUMIDOR|CONSULTE|CHAVE|\bCPF\b|\bCEP\b|TELEFONE|\bTEL\b|FONE|CR[EÉ]DITO|D[EÉ]BITO|MASTERCARD|\bVISA\b|\bELO\b|AMEX|HIPERCARD|CART[AÃ]O|\bAUT\b|\bNSU\b|\bDOC\b|TERMINAL|SERIAL|\bAID\b|ARQC|VALOR|TOTAL|SUBTOTAL|TROCO|DESCONTO|\bITE[MN]|\bQTD|\bDATA\b|HORA|EMISS|PARCELA|SENHA|APROVAD|OBRIGADO|VOLTE SEMPRE|EXTRATO|RESUMO|PEDIDO|\bMESA\b|ATENDENTE|OPERADOR|\bOPE\b|CAIXA|\bPDV\b|ORDER|CASHIER|SERVER|RECEIPT|SURVEY|CHECK|GUEST|IMPRESS[AÃ]O|PARA CONTROLE|CONFER[EÊ]NCIA|DETALHES DA VENDA|WELCOME|THANK|CUSTOMER|MERCHANT|\b(?:RUA|R\.|AV\.?|AVENIDA|ALAMEDA|AL\.|PRA[CÇ]A|ROD\.?|RODOVIA|ESTRADA|TRAVESSA|TV\.|LARGO|PKWY|PARKWAY|STREET|SUITE)\b|^\d|\b[A-Z]{3,}\/[A-Z]{2}\b|\b(?:SP|RJ|MG|RS|PR|SC|BA|PE|CE|GO|DF|ES|MT|MS|PA|AM|MA|PB|RN|PI|AL|SE|RO|TO|AC|AP|RR)\b\s*$/;
+  const ESTAB_SKIP = /VIA\s?CLIENTE|VIA DO CLIENTE|\bV\S{1,3}\s+C[LI1]\S{0,2}[EI]N\S{0,2}E\b|\bN\.\s?ESTAB|\bN\s?ESTAB\.|COMPROVANTE|CUPOM|DANFE|NFC-?E|DOCU|AUXILIAR|NOTA FISCAL|FISCAL|ELETR[OÔ]NIC|PROTOCOLO|CONSUMIDOR|CONSULTE|CHAVE|\bCPF\b|\bCEP\b|TELEFONE|\bTEL\b|FONE|CR[EÉ]DITO|D[EÉ]BITO|MASTERCARD|\bVISA\b|\bELO\b|AMEX|HIPERCARD|CART[AÃ]O|\bAUT\b|\bNSU\b|\bDOC\b|TERMINAL|SERIAL|\bAID\b|ARQC|VALOR|TOTAL|SUBTOTAL|TROCO|DESCONTO|\bITE[MN]|\bQTD|\bDATA\b|HORA|EMISS|PARCELA|SENHA|APROVAD|OBRIGADO|VOLTE SEMPRE|EXTRATO|RESUMO|PEDIDO|\bMESA\b|ATENDENTE|OPERADOR|\bOPERA[CÇ][AÃ]O\b|VENDEDOR|\bOPE\b|CAIXA|\bPDV\b|ORDER|CASHIER|SERVER|RECEIPT|SURVEY|CHECK|GUEST|IMPRESS[AÃ]O|PARA CONTROLE|CONFER[EÊ]NCIA|DETALHES DA VENDA|WELCOME|THANK|CUSTOMER|MERCHANT|\b(?:RUA|R\.|AV\.?|AVENIDA|ALAMEDA|AL\.|PRA[CÇ]A|ROD\.?|RODOVIA|ESTRADA|TRAVESSA|TV\.|LARGO|PKWY|PARKWAY|STREET|SUITE)\b|^\d|\b[A-Z]{3,}\/[A-Z]{2}\b|\b(?:SP|RJ|MG|RS|PR|SC|BA|PE|CE|GO|DF|ES|MT|MS|PA|AM|MA|PB|RN|PI|AL|SE|RO|TO|AC|AP|RR)\b\s*$/;
   const ESTAB_ACQUIRER = /^(?:STONE|GETNET|CIELO|REDE|PAGSEGURO|PAGBANK|INFINITEPAY|SUMUP|SAFRAPAY|MERCADO PAGO|VERO|BIN|ELAVON|GLOBAL PAYMENTS|LARANJINHA(?: ITA[UÚ])?|TON|ALTEC)\s*$/;
   // The legal name has the company type: SA, LTDA, CIA, EIRELI, ME
   const ESTAB_LEGAL = /\bLTDA\b|\bS\.?\/?A\.?(?=\s|$)|\bCIA\b|COMPANHIA|EIRELI|\bME\b|\bEPP\b/;
@@ -109,15 +109,27 @@
         if (ESTAB_SKIP.test(text) || ESTAB_ACQUIRER.test(text)) return;
         const so = text.replace(/[^A-ZÀ-Ú]/g, '');
         if (!ESTAB_LEGAL.test(text) && enderecos.some(e => e !== so && so.length >= 6 && e.includes(so))) return;   // the neighborhood
-        if (ESTAB_CLUE.test(text)) score += 2;
-        if (ESTAB_LEGAL.test(text)) score += 2;
+        // "SA", "ME", "CIA" e "EPP" soltos numa linha que o motor leu sem confiança são ruído, não o tipo da
+        // empresa: a linha embaralhada "SA OB U)" ganhava da loja lida inteira mais abaixo
+        const tipoEmpresa = l.conf >= 40 ? text : text.replace(/\b(?:S\.?\/?A\.?|CIA|ME|EPP)(?=\s|$)/g, ' ');
+        if (ESTAB_CLUE.test(tipoEmpresa)) score += 2;
+        const legal = ESTAB_LEGAL.test(tipoEmpresa);
+        if (legal) score += 2;
         if (i < 12 && l.conf >= 60) score += Math.max(0, 2 - rank++);   // the first lines at the top (read with confidence: the top of a photo is often the table)
         const near = [lines[i + 1], lines[i + 2], lines[i - 1]].filter(Boolean).map(x => x.text.toUpperCase());
         if (near.some(x => /CNPJ|\d{2}\.\d{3}\.\d{3}\/\d{4}/.test(x))) score += 1.5;
         if (i < 8) score += 1;
         if (tokens.length === 1 && text.length < 6) score -= 1;
-        cands.push({ text, score });
+        // a borda do papel lida como letra solta com acento ("Õ ", " À") sai do nome que já passou pelos filtros
+        // (cortar antes faria a linha embaralhada, recusada por ter letras soltas demais, virar candidata)
+        cands.push({ text: text.replace(/^(?:[À-Ú]\s+)+|(?:\s+[À-Ú])+$/g, ''), score, r, i, legal });
       });
+    });
+    // A razão social que quebra de linha ("... COMERCIO E SERVICOS DE" e, embaixo, "ALIMENTACAO LTDA"): as duas
+    // linhas da mesma leitura valem juntas, e ganham da metade de baixo sozinha
+    cands.filter(c => /\s(?:DE|DO|DA|DOS|DAS|E)$/.test(c.text)).forEach(c => {
+      const baixo = cands.find(n => n.r === c.r && n.i === c.i + 1 && n.legal);
+      if (baixo && c.text.length + baixo.text.length < 72) cands.push({ text: c.text + ' ' + baixo.text, score: Math.max(c.score, baixo.score) + 1 });
     });
     const best = cands.reduce((b, c) => !b || c.score > b.score ? c : b, null);
     if (!best) return '';
@@ -125,7 +137,9 @@
     // the other reading's whole word wins
     const inteiro = cands.find(c => c.text.length > best.text.length && c.text.length <= best.text.length + 2 &&
       c.text.endsWith(best.text) && /^[A-ZÀ-Ú]+$/.test(c.text.slice(0, c.text.length - best.text.length)));
-    return (inteiro || best).text;
+    // E a borda lida como letra solta sem acento no fim ("CASA MODELO A"): vale o nome que outra leitura viu sem ela
+    const semBorda = !inteiro && /\s[A-Z]$/.test(best.text) && cands.find(c => c.text === best.text.slice(0, -2));
+    return (inteiro || semBorda || best).text;
   }
 
   // Guesses the document type from the words that give it away. A paper
@@ -187,6 +201,17 @@
     if (y >= a - 5 && t(y) <= agora + DIA) return y;
     const recente = t(a) <= agora + DIA ? a : a - 1;
     return agora - t(recente) <= 183 * DIA ? recente : 0;
+  }
+
+  // A data com o mês em três letras ("15/JAN/2026", canhoto de algumas maquininhas) vira "15/01/2026". Vale com
+  // uma letra trocada pela leitura ("0UT"), se só um mês serve ("JU?" não: junho ou julho). Só com barra ou
+  // traço: com pontos é pedaço de CNPJ ou de número de lei
+  const MESES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+  function mesEmNumero(texto) {
+    return texto.replace(/\b(\d{2})([\/-])([A-Z0-9]{3})\2(\d{2}|\d{4})\b/g, (tudo, d, sep, m, a) => {
+      const serve = MESES.includes(m) ? [m] : MESES.filter(mes => [0, 1, 2].filter(i => mes[i] === m[i]).length === 2);
+      return serve.length === 1 ? `${d}/${String(MESES.indexOf(serve[0]) + 1).padStart(2, '0')}/${a}` : tudo;
+    });
   }
 
   // Among all readings, the value most often read for a field (Data, Hora)
@@ -446,8 +471,9 @@
     // 3. Data: dd/mm/aaaa ou dd/mm/aa, only real dates; the most repeated wins
     const dates = {};
     const dateRe = /\b(\d{2})[\/\.-](\d{2})[\/\.-](\d{2,4})\b/g;
+    const textDatas = mesEmNumero(textUpper);
     let dm;
-    while ((dm = dateRe.exec(textUpper)) !== null) {
+    while ((dm = dateRe.exec(textDatas)) !== null) {
       let yr = dm[3];
       if (yr.length === 3) continue;
       if (yr.length === 2) yr = '20' + yr;
@@ -461,8 +487,8 @@
       else if (y < minYear || y > new Date().getFullYear() + 1) continue;
       if (!y) continue;
       const key = `${dm[1]}/${dm[2]}/${y}`;
-      const lineStart = textUpper.lastIndexOf('\n', dm.index) + 1;
-      const line = textUpper.slice(lineStart, textUpper.indexOf('\n', dm.index) === -1 ? undefined : textUpper.indexOf('\n', dm.index));
+      const lineStart = textDatas.lastIndexOf('\n', dm.index) + 1;
+      const line = textDatas.slice(lineStart, textDatas.indexOf('\n', dm.index) === -1 ? undefined : textDatas.indexOf('\n', dm.index));
       dates[key] = (dates[key] || 0) + (/EMISS|\bDATA\b|COMPRA|VENDA|PAGAMENTO/.test(line) ? 2 : 1);
     }
     const dateKeys = Object.keys(dates).sort((a, b) => dates[b] - dates[a]);
@@ -470,7 +496,7 @@
 
     // 4. Hora: hh:mm ou 13H25, preferably on the same line as the date
     const timeRe = /\b([01]?\d|2[0-3])[:Hh]([0-5]\d)\b/;
-    const dateLine = fieldsMap['Data'] ? lines.find(l => l.includes(fieldsMap['Data'].slice(0, 5))) : null;
+    const dateLine = fieldsMap['Data'] ? lines.find(l => mesEmNumero(l).includes(fieldsMap['Data'].slice(0, 5))) : null;
     const timeMatch = (dateLine && dateLine.match(timeRe)) || textUpper.match(timeRe);
     if (timeMatch) fieldsMap['Hora'] = `${timeMatch[1].padStart(2, '0')}:${timeMatch[2]}`;
 

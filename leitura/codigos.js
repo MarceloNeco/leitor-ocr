@@ -7,8 +7,9 @@
 
   // Reads the QR codes and barcodes in the photo: ZXing on the full frame,
   // jsQR as a second try for QR codes, then ZXing on the frame turned
-  // sideways for barcodes printed up and down. Stops at the first find or
-  // after about two seconds.
+  // sideways for barcodes printed up and down. Stops at the first find.
+  // Sem limite de tempo: são quatro tentativas, contadas. Com o limite de 2,5 segundos que havia, o
+  // aparelho lento parava antes de chegar à tentativa que lê e ficava sem o código que o rápido lia
   async function readCodes(img) {
     try {
       if (!window.ZXing) await L.carregarScript('libs/zxing.min.js');
@@ -31,7 +32,6 @@
       return c;
     };
     const found = [];
-    const started = Date.now();
     for (const [maxW, rot, lib] of [[2000, 0, 'zxing'], [2000, 0, 'jsqr'], [1300, 0, 'zxing'], [1300, 90, 'zxing']]) {
       const c = draw(maxW, rot);
       try {
@@ -44,7 +44,7 @@
           if (r && r.data) found.push({ format: 'QR_CODE', text: r.data });
         }
       } catch (err) { /* nothing found in this try */ }
-      if (found.length || Date.now() - started > 2500) break;
+      if (found.length) break;
     }
     return found;
   }
