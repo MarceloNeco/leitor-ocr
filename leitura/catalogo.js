@@ -28,8 +28,11 @@
   'use strict';
 
   const capacidades = {
-    foto: { pt: 'Ler texto em foto (OCR)', en: 'Read text in photos (OCR)', modulos: ['leitura/foto.js'],
+    foto: { pt: 'Ler texto em foto (OCR)', en: 'Read text in photos (OCR)', modulos: ['leitura/foto.js', 'leitura/neural.js'],
       pesados: ['tesseract/tesseract.min.js', 'tesseract/worker.min.js', ['tesseract/tesseract-core-simd-lstm.wasm.js', 'tesseract/tesseract-core-lstm.wasm.js'], 'tesseract/por.traineddata.gz'], mb: 9.4 },
+    // o segundo leitor das fotos (leitura/neural.js): PaddleOCR no aparelho, confere o valor com o Tesseract
+    neural: { pt: 'Leitor neural das fotos (PaddleOCR)', en: 'Neural photo reader (PaddleOCR)', modulos: ['leitura/neural.js'],
+      pesados: ['libs/onnx/ort.wasm.min.js', 'libs/onnx/ort-wasm-simd-threaded.mjs', 'libs/onnx/ort-wasm-simd-threaded.wasm', 'libs/ppocr/det.onnx', 'libs/ppocr/rec.onnx', 'libs/ppocr/dict.txt'], mb: 27.8 },
     codigos: { pt: 'QR code e código de barras', en: 'QR codes and barcodes', modulos: ['leitura/codigos.js'],
       pesados: ['libs/zxing.min.js', 'libs/jsQR.js'], mb: 0.6 },
     pdf: { pt: 'Abrir PDF', en: 'Open PDF', modulos: ['formatos/pdf.js'],
