@@ -97,8 +97,7 @@
             .replace(/^(?:[^A-ZÀ-Ú\s]\s+)+/, '');   // the paper's edge read as "2 " or "= " before the name
           score += 1.5;
         }
-        text = text.replace(/^[^A-ZÀ-Ú0-9]+|[^A-ZÀ-Ú0-9.&)]+$/g, '').replace(/\s+[\d\s#\-]+$/, '')
-          .replace(/^[À-Ú]\s+|\s+[À-Ú]$/g, '');   // a borda do papel lida como letra solta com acento ("Õ ", " À")
+        text = text.replace(/^[^A-ZÀ-Ú0-9]+|[^A-ZÀ-Ú0-9.&)]+$/g, '').replace(/\s+[\d\s#\-]+$/, '');
         if (/\d+[.,]\d{2}\b/.test(text)) return;   // a price: an item line, not a name
         const m = text.match(/^(?:COMPRA|ESTABELECIMENTO|LOJA)\s*[:\-]?\s+(.{3,})$/);
         if (m) { text = m[1]; score += 2; }
@@ -121,7 +120,9 @@
         if (near.some(x => /CNPJ|\d{2}\.\d{3}\.\d{3}\/\d{4}/.test(x))) score += 1.5;
         if (i < 8) score += 1;
         if (tokens.length === 1 && text.length < 6) score -= 1;
-        cands.push({ text, score, r, i, legal });
+        // a borda do papel lida como letra solta com acento ("Õ ", " À") sai do nome que já passou pelos filtros
+        // (cortar antes faria a linha embaralhada, recusada por ter letras soltas demais, virar candidata)
+        cands.push({ text: text.replace(/^(?:[À-Ú]\s+)+|(?:\s+[À-Ú])+$/g, ''), score, r, i, legal });
       });
     });
     // A razão social que quebra de linha ("... COMERCIO E SERVICOS DE" e, embaixo, "ALIMENTACAO LTDA"): as duas
