@@ -71,7 +71,7 @@
   // engine read with confidence that looks like a business name (LTDA,
   // RESTAURANTE, POSTO...), comes after "COMPRA" (Stone) or sits next to
   // the CNPJ, and is not an address, a city, a card brand or a label.
-  const ESTAB_SKIP = /VIA\s?CLIENTE|VIA DO CLIENTE|\bV\S{1,3}\s+C[LI1]\S{0,2}[EI]N\S{0,2}E\b|\bN\.\s?ESTAB|\bN\s?ESTAB\.|COMPROVANTE|CUPOM|DANFE|NFC-?E|DOCU|AUXILIAR|NOTA FISCAL|FISCAL|ELETR[OÔ]NIC|PROTOCOLO|CONSUMIDOR|CONSULTE|CHAVE|\bCPF\b|\bCEP\b|TELEFONE|\bTEL\b|FONE|CR[EÉ]DITO|D[EÉ]BITO|MASTERCARD|\bVISA\b|\bELO\b|AMEX|HIPERCARD|CART[AÃ]O|\bAUT\b|\bNSU\b|\bDOC\b|TERMINAL|SERIAL|\bAID\b|ARQC|VALOR|TOTAL|SUBTOTAL|TROCO|DESCONTO|\bITE[MN]|\bQTD|\bDATA\b|HORA|EMISS|PARCELA|SENHA|APROVAD|OBRIGADO|VOLTE SEMPRE|EXTRATO|RESUMO|PEDIDO|\bMESA\b|ATENDENTE|OPERADOR|\bOPE\b|CAIXA|\bPDV\b|ORDER|CASHIER|SERVER|RECEIPT|SURVEY|CHECK|GUEST|IMPRESS[AÃ]O|PARA CONTROLE|CONFER[EÊ]NCIA|DETALHES DA VENDA|WELCOME|THANK|CUSTOMER|MERCHANT|\b(?:RUA|R\.|AV\.?|AVENIDA|ALAMEDA|AL\.|PRA[CÇ]A|ROD\.?|RODOVIA|ESTRADA|TRAVESSA|TV\.|LARGO|PKWY|PARKWAY|STREET|SUITE)\b|^\d|\b[A-Z]{3,}\/[A-Z]{2}\b|\b(?:SP|RJ|MG|RS|PR|SC|BA|PE|CE|GO|DF|ES|MT|MS|PA|AM|MA|PB|RN|PI|AL|SE|RO|TO|AC|AP|RR)\b\s*$/;
+  const ESTAB_SKIP = /VIA\s?CLIENTE|VIA DO CLIENTE|\bV\S{1,3}\s+C[LI1]\S{0,2}[EI]N\S{0,2}E\b|\bN\.\s?ESTAB|\bN\s?ESTAB\.|COMPROVANTE|CUPOM|DANFE|NFC-?E|DOCU|AUXILIAR|NOTA FISCAL|FISCAL|ELETR[OÔ]NIC|PROTOCOLO|CONSUMIDOR|CONSULTE|CHAVE|\bCPF\b|\bCEP\b|TELEFONE|\bTEL\b|FONE|CR[EÉ]DITO|D[EÉ]BITO|MASTERCARD|\bVISA\b|\bELO\b|AMEX|HIPERCARD|CART[AÃ]O|\bAUT\b|\bNSU\b|\bDOC\b|TERMINAL|SERIAL|\bAID\b|ARQC|VALOR|TOTAL|SUBTOTAL|TROCO|DESCONTO|\bITE[MN]|\bQTD|\bDATA\b|HORA|EMISS|PARCELA|SENHA|APROVAD|OBRIGADO|VOLTE SEMPRE|EXTRATO|RESUMO|PEDIDO|\bMESA\b|ATENDENTE|OPERADOR|\bOPERA[CÇ][AÃ]O\b|VENDEDOR|\bOPE\b|CAIXA|\bPDV\b|ORDER|CASHIER|SERVER|RECEIPT|SURVEY|CHECK|GUEST|IMPRESS[AÃ]O|PARA CONTROLE|CONFER[EÊ]NCIA|DETALHES DA VENDA|WELCOME|THANK|CUSTOMER|MERCHANT|\b(?:RUA|R\.|AV\.?|AVENIDA|ALAMEDA|AL\.|PRA[CÇ]A|ROD\.?|RODOVIA|ESTRADA|TRAVESSA|TV\.|LARGO|PKWY|PARKWAY|STREET|SUITE)\b|^\d|\b[A-Z]{3,}\/[A-Z]{2}\b|\b(?:SP|RJ|MG|RS|PR|SC|BA|PE|CE|GO|DF|ES|MT|MS|PA|AM|MA|PB|RN|PI|AL|SE|RO|TO|AC|AP|RR)\b\s*$/;
   const ESTAB_ACQUIRER = /^(?:STONE|GETNET|CIELO|REDE|PAGSEGURO|PAGBANK|INFINITEPAY|SUMUP|SAFRAPAY|MERCADO PAGO|VERO|BIN|ELAVON|GLOBAL PAYMENTS|LARANJINHA(?: ITA[UÚ])?|TON|ALTEC)\s*$/;
   // The legal name has the company type: SA, LTDA, CIA, EIRELI, ME
   const ESTAB_LEGAL = /\bLTDA\b|\bS\.?\/?A\.?(?=\s|$)|\bCIA\b|COMPANHIA|EIRELI|\bME\b|\bEPP\b/;
@@ -109,15 +109,24 @@
         if (ESTAB_SKIP.test(text) || ESTAB_ACQUIRER.test(text)) return;
         const so = text.replace(/[^A-ZÀ-Ú]/g, '');
         if (!ESTAB_LEGAL.test(text) && enderecos.some(e => e !== so && so.length >= 6 && e.includes(so))) return;   // the neighborhood
-        if (ESTAB_CLUE.test(text)) score += 2;
-        if (ESTAB_LEGAL.test(text)) score += 2;
+        // "SA", "ME", "CIA" e "EPP" soltos numa linha que o motor leu sem confiança são ruído, não o tipo da
+        // empresa: a linha embaralhada "SA EB A)" ganhava da loja lida inteira mais abaixo
+        const tipoEmpresa = l.conf >= 40 ? text : text.replace(/\b(?:S\.?\/?A\.?|CIA|ME|EPP)(?=\s|$)/g, ' ');
+        if (ESTAB_CLUE.test(tipoEmpresa)) score += 2;
+        if (ESTAB_LEGAL.test(tipoEmpresa)) score += 2;
         if (i < 12 && l.conf >= 60) score += Math.max(0, 2 - rank++);   // the first lines at the top (read with confidence: the top of a photo is often the table)
         const near = [lines[i + 1], lines[i + 2], lines[i - 1]].filter(Boolean).map(x => x.text.toUpperCase());
         if (near.some(x => /CNPJ|\d{2}\.\d{3}\.\d{3}\/\d{4}/.test(x))) score += 1.5;
         if (i < 8) score += 1;
         if (tokens.length === 1 && text.length < 6) score -= 1;
-        cands.push({ text, score });
+        cands.push({ text, score, r, i });
       });
+    });
+    // A razão social que quebra de linha ("... COMERCIO E SERVICOS DE" e, embaixo, "ALIMENTACAO LTDA"): as duas
+    // linhas da mesma leitura valem juntas, e ganham da metade de baixo sozinha
+    cands.filter(c => /\s(?:DE|DO|DA|DOS|DAS|E)$/.test(c.text)).forEach(c => {
+      const baixo = cands.find(n => n.r === c.r && n.i === c.i + 1 && ESTAB_LEGAL.test(n.text));
+      if (baixo && c.text.length + baixo.text.length < 72) cands.push({ text: c.text + ' ' + baixo.text, score: Math.max(c.score, baixo.score) + 1 });
     });
     const best = cands.reduce((b, c) => !b || c.score > b.score ? c : b, null);
     if (!best) return '';
