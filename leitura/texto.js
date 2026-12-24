@@ -177,6 +177,18 @@
     return best;
   }
 
+  // A data de uma compra (canhoto, cupom, conta: leitores com dataDaCompra) não é futura nem de mais de
+  // cinco anos atrás. Quando o ano lido dá uma data impossível, foi o ano que saiu errado ("28", "20",
+  // "2076" no lugar de "26": o erro mais comum da leitura numa mesa com vários papéis) e a data inteira
+  // era jogada fora. O dia e o mês passam a valer com o ano mais recente, se a data cair nos últimos
+  // seis meses; mais velha que isso, o dia ou o mês também saíram errados e fica sem data (0).
+  function anoDaCompra(d, mo, y) {
+    const DIA = 86400000, agora = Date.now(), a = new Date().getFullYear(), t = ano => new Date(ano, mo - 1, d).getTime();
+    if (y >= a - 5 && t(y) <= agora + DIA) return y;
+    const recente = t(a) <= agora + DIA ? a : a - 1;
+    return agora - t(recente) <= 183 * DIA ? recente : 0;
+  }
+
   // Among all readings, the value most often read for a field (Data, Hora)
   function mostCommon(parsed, key, fallback) {
     const counts = {};
@@ -269,7 +281,7 @@
   // when two readings agree, otherwise the candidates are offered as
   // buttons; every other field comes from the best reading. Returns the
   // result object that renderFieldsEditor shows.
-  function buildResult(readings, tipo, codes, tilt, grandes = []) {
+  function buildResult(readings, tipo, codes, tilt, grandes = [], datas = []) {
     const def = L.tipo(tipo);
     const expectsValue = def.vitais.includes('Valor');
     const parsed = readings.map(r => parseDocument(r.text, tipo));
@@ -277,9 +289,14 @@
     const codigo = def.exato ? def.exato(readings, codes) : null;
     const decidido = expectsValue && !def.soCodigo && !(codigo && codigo.semTexto) ? decidirValor(readings, tipo, grandes) : { valor: null, fonte: null };
     const valor = codigo && codigo.valor ? codigo.valor : decidido.valor;
-    // the amounts to offer as buttons: the first of each reading, and the big digits read with confidence
+    // the amounts to offer as buttons: the first of each reading, and the big digits read with confidence.
+    // Não é oferecido o número que alguma leitura do papel viu (igual, ou a um dígito dele) só numa linha
+    // que nunca traz o valor: num pedaço de cupom, o total de desconto virava opção nas leituras em que
+    // a palavra "desconto" saía ilegível. A leitura que também o viu numa linha de valor não tira nada
+    const perto = (a, b) => a === b || umDigito(a, b);
+    const engana = n => parsed.some(p => p.ignorados.some(v => perto(v, n)) && !p.candidatos.some(c => perto(c.num, n)));
     const candidates = expectsValue && valor === null
-      ? [...new Set((decidido.opcoes || []).concat(parsed.map(p => p.candidatos[0] ? p.candidatos[0].num : null)).concat(grandes.filter(g => g.conf >= 60).map(g => g.valor)).filter(n => n !== null))]
+      ? [...new Set((decidido.opcoes || []).concat(parsed.map(p => p.candidatos[0] ? p.candidatos[0].num : null)).concat(grandes.filter(g => g.conf >= 60).map(g => g.valor)).filter(n => n !== null && !engana(n)))]
       : [];
 
     // The other fields come from the reading that found the agreed amount,
@@ -340,6 +357,27 @@
       if (common && f) f.val = common;
       else if (common) fields.push({ key, val: common });
     });
+    // A data de um papel de compra. O dia e o mês vêm das leituras do papel: a linha relida de perto
+    // (datas, de leitura/foto.js) confirma ou desempata uma data que elas viram (a que cada uma
+    // escolheu ou outra do mesmo papel: a entrada e a saída de um tíquete), nunca traz outro dia
+    // (relida, a mesma letra confunde os mesmos dígitos: "8" lido "6" nas três releituras), e só
+    // preenche sozinha, com duas releituras iguais, quando nenhuma leitura viu data. O ano em que
+    // as leituras discordam é o mais recente (anoDaCompra já tirou os futuros): "25" e "26" se
+    // confundem, e canhoto de mais de um ano quase ninguém fotografa
+    if (def.dataDaCompra) {
+      const dataDe = p => (p.fields.find(x => x.key === 'Data') || {}).val, dm = v => v.slice(0, 6);
+      const lidas = parsed.map(dataDe).filter(Boolean), vistas = parsed.flatMap(p => p.datas);
+      const relidas = datas.map(t => dataDe(parseDocument(t, tipo))).filter(Boolean);
+      const vezes = (lista, v) => lista.filter(x => dm(x) === dm(v)).length;
+      const votos = lidas.length ? lidas.concat(relidas.filter(v => vezes(vistas, v))) : relidas.filter(v => vezes(relidas, v) >= 2);
+      const f = fields.find(x => x.key === 'Data');
+      let melhor = f ? f.val : null;
+      votos.forEach(v => { if (!melhor || vezes(votos, v) > vezes(votos, melhor)) melhor = v; });
+      if (melhor) {
+        melhor = dm(melhor) + Math.max(...[melhor].concat(vistas, relidas).filter(v => dm(v) === dm(melhor)).map(v => +v.slice(6)));
+        if (f) f.val = melhor; else fields.push({ key: 'Data', val: melhor });
+      }
+    }
     // Fields that came with the code (due date, bank) are exact too
     if (codigo) Object.entries(codigo.campos).forEach(([key, val]) => {
       const f = fields.find(x => x.key === key);
@@ -369,7 +407,7 @@
     const sinais = {};
     L.detectaveis().forEach(k => { sinais[k] = (allText.match(L.leitores[k].sinais) || []).length; });
     const debug = {
-      tipo, detected, sinais, valor, candidates, textKind, tilt, grandes, codes: codes || [],
+      tipo, detected, sinais, valor, candidates, textKind, tilt, grandes, datas, codes: codes || [],
       readings: readings.map((r, i) => ({ text: r.text, conf: r.conf, words: r.words.length, good: goodWords(r), rot: r.rot, bin: r.bin, size: r.size, region: r.region, candidatos: parsed[i].candidatos }))
     };
 
@@ -402,7 +440,8 @@
 
     // 2. Valor: candidates ranked by findMoney; which one is shown is
     // decided by agreedValue, when two readings agree
-    const candidatos = def.vitais.includes('Valor') ? findMoney(lines, def) : [];
+    const ignorados = new Set();
+    const candidatos = def.vitais.includes('Valor') ? findMoney(lines, def, ignorados) : [];
 
     // 3. Data: dd/mm/aaaa ou dd/mm/aa, only real dates; the most repeated wins
     const dates = {};
@@ -412,12 +451,16 @@
       let yr = dm[3];
       if (yr.length === 3) continue;
       if (yr.length === 2) yr = '20' + yr;
-      const d = +dm[1], mo = +dm[2], y = +yr;
+      const d = +dm[1], mo = +dm[2];
+      let y = +yr;
       // a money paper older than five years is a misread year (thermal paper
       // does not last that long; "2020" and "2006" came out of "2026")
       const minYear = def.vitais.includes('Valor') ? new Date().getFullYear() - 5 : 1900;
-      if (d < 1 || d > 31 || mo < 1 || mo > 12 || y < minYear || y > new Date().getFullYear() + 1) continue;
-      const key = `${dm[1]}/${dm[2]}/${yr}`;
+      if (d < 1 || d > 31 || mo < 1 || mo > 12) continue;
+      if (def.dataDaCompra) y = anoDaCompra(d, mo, y);
+      else if (y < minYear || y > new Date().getFullYear() + 1) continue;
+      if (!y) continue;
+      const key = `${dm[1]}/${dm[2]}/${y}`;
       const lineStart = textUpper.lastIndexOf('\n', dm.index) + 1;
       const line = textUpper.slice(lineStart, textUpper.indexOf('\n', dm.index) === -1 ? undefined : textUpper.indexOf('\n', dm.index));
       dates[key] = (dates[key] || 0) + (/EMISS|\bDATA\b|COMPRA|VENDA|PAGAMENTO/.test(line) ? 2 : 1);
@@ -477,7 +520,7 @@
       }
     });
 
-    return { fields: orderedResult, candidatos };
+    return { fields: orderedResult, candidatos, ignorados: [...ignorados], datas: dateKeys };
   }
 
   // Every money-looking number in the text, ranked. Lines that never hold
@@ -485,7 +528,9 @@
   // like TOTAL add points; a number seen on more than one line gets a
   // bonus. Only numbers with "R$" or a keyword can win: a bare number is
   // never shown as the amount.
-  function findMoney(lines, def) {
+  // ignorados (um Set, opcional) recebe os números das linhas que nunca trazem o valor (ver as opções
+  // em buildResult).
+  function findMoney(lines, def, ignorados = null) {
     const seen = {};
     let lineNo = 0;
     const add = (num, score) => {
@@ -497,7 +542,8 @@
     lines.forEach(raw => {
       lineNo++;
       const line = raw.replace(/\b(?:R|H|K|P)\s?[$S5§&]{1,2}(?=\s*[:\d])/g, 'R$');   // R$ mal lido (RS, R5, H$...)
-      if (def.ignorar && def.ignorar.test(line)) return;
+      const fora = !!(def.ignorar && def.ignorar.test(line));
+      if (fora && !ignorados) return;
       const clean = line
         .replace(/\d{2}[.,\s]?\d{3}[.,\s]?\d{3}\s?\/\s?\d{4}\s?-?\s?\d{2}/g, ' ')   // CNPJ
         .replace(/\d{1,2}\s?[\/-]\s?\d{1,2}\s?[\/-]\s?\d{2,4}/g, ' ')                // datas
@@ -510,12 +556,17 @@
       while ((m = re.exec(clean)) !== null) {
         const before = clean[m.index - 1];
         if (!m[1] && before && /[\d.\/-]/.test(before)) continue;
+        // "CREDITO A VISTA 6 482,30": sem "R$" na frente, um espaço não é ponto de milhar (são dois
+        // números que a leitura pôs lado a lado, e a opção saía com um milhar colado na frente do valor)
+        if (!m[1] && /\s/.test(m[2])) continue;
         const num = parseFloat(m[2].replace(/[.,\s]/g, '') + '.' + m[3]);
         if (!(num > 0 && num < 100000)) continue;
+        if (fora) { ignorados.add(num); continue; }
         if (def.exigePalavra && !keyword) continue;   // cupom: "R$" sozinho não basta (ver leitores/nfce.js)
         found = true;
         add(num, (m[1] ? 4 : 0) + (keyword ? 3 : 0));
       }
+      if (fora) return;
       // "R$35096" (vírgula perdida na leitura): só vale com palavra-chave
       // na linha, e ainda precisa de outra leitura concordando
       if (!found && keyword) {

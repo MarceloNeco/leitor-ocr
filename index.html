@@ -1663,8 +1663,8 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
     /* =========================================================
        APP CORE LOGIC & STATE
        ========================================================= */
-    const APP_VERSION = '0.9.8';
-    const APP_UPDATED = '23/12/2026';   // data desta versão
+    const APP_VERSION = '0.9.9';
+    const APP_UPDATED = '24/12/2026';   // data desta versão
     // From the reading engine (leitura/texto.js)
     const ORDERED_FIELD_KEYS = Leitura.texto.CAMPOS;
     const formatBRL = Leitura.texto.formatBRL;
@@ -2263,7 +2263,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
     function papelGuardavel(p) {
       const r = Object.assign({}, p.result);
       delete r.debug;
-      return { tipo: p.tipo, label: p.label, fonte: sources.indexOf(p.fonte), box: p.box || null, codes: p.codes || [], tilt: p.tilt, grandes: p.grandes || [],
+      return { tipo: p.tipo, label: p.label, fonte: sources.indexOf(p.fonte), box: p.box || null, codes: p.codes || [], tilt: p.tilt, grandes: p.grandes || [], datas: p.datas || [],
         edited: p.edited || null, result: r, readings: (p.readings || []).map(x => Object.assign({}, x, { words: [] })) };
     }
     async function guardarPronto() {

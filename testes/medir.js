@@ -205,7 +205,7 @@ function grade(fields, chips, expected) {
       const rots = (debug.readings || []).map(r => `${r.rot}${r.bin === 'faixa' ? 'cf' : r.bin ? 'pb' : ''}${r.region ? 'rec' : ''}:${r.good}`).join(',') + (debug.tilt !== undefined ? ` incl=${debug.tilt}` : '')
         + (debug.grandes && debug.grandes.length ? ` grande=${debug.grandes.map(g => `${g.valor}x${g.vezes}/${Math.round(g.conf)}${g.duvida ? '?' : ''}`).join('|')}` : '');
       const label = papersFound > 1 ? `${f} [papel ${pi + 1}/${papersFound}]` : f;
-      results.push({ file: f, papel: pi + 1, papeis: papersFound, papeisEsperados: expectedPapers, papeisPerguntados: askedPapers, ok, secs, fallback, conf, passes, tipoEscolhido: tipo, tipoLido: debug.tipo, detectado: debug.detected, textKind: debug.textKind, chips, fields, itens, lanc, prod, extra, nota: notaG, codes: debug.codes, readings: debug.readings, logs: logs.slice(0, 30) });
+      results.push({ file: f, papel: pi + 1, papeis: papersFound, papeisEsperados: expectedPapers, papeisPerguntados: askedPapers, ok, secs, fallback, conf, passes, tipoEscolhido: tipo, tipoLido: debug.tipo, detectado: debug.detected, textKind: debug.textKind, chips, fields, itens, lanc, prod, extra, nota: notaG, codes: debug.codes, datas: debug.datas, readings: debug.readings, logs: logs.slice(0, 30) });
       const tag = (notaG ? `  [valor=${notaG.valor} data=${notaG.data} estab=${notaG.estab}]` : '')
         + (itens.length ? `  lançamentos=${itens.length} (${conf})` : '') + (lanc ? `  [lançamentos certos=${lanc.certos} faltam=${lanc.faltam} a mais=${lanc.aMais}]` : '')
         + (prod ? `  [produtos certos=${prod.certos} faltam=${prod.faltam} a mais=${prod.aMais}${prod.conferido ? ', soma confere' : ''}]` : '');

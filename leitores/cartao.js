@@ -4,6 +4,7 @@
 Leitura.registrarLeitor({
   id: 'cartao',
   vitais: ['Valor'],
+  dataDaCompra: true,   // a data é a da compra: nunca futura, quase sempre recente (anoDaCompra, em leitura/texto.js)
   sinais: /VIA CLIENTE|VIA DO CLIENTE|COMPROVANTE DE (?:VENDA|PAGAMENTO)|CART[AÃ]O|CR[EÉ]DITO|D[EÉ]BITO|\bMASTER|\bVISA\b|\bELO\b|\bNSU\b|\bAUTH?[:=\s]|\bAID\b|GETNET|CIELO|\bSTONE\b|\bREDE\b|PAGSEGURO|PAGBANK|INFINITEPAY|SUMUP|SAFRAPAY|ARAN\w{0,2}INHA|\bVERO\b|\bAUTO\s?[:;]\s?[A-Z0-9]{6}\b|\bAUTO\s(?=[A-Z]*\d)[A-Z0-9]{6}\b|SENHA APROVADA|PARCELA|VALOR:|\bCARD\b|APPROVAL|AMOUNT/g,
   palavras: /VALOR|[TIF1]OTAL|CR[EÉ]DITO|D[EÉ]BITO|COMPRA|VENDA|APROVAD|PAGO|PAGAR|AMOUNT/,
   // a linha dos tributos também pelo número da lei (12.741), "Incid" e "aprox": no papel amassado "Trib" vira "Trip"

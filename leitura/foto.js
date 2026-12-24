@@ -700,6 +700,43 @@
     return [...lidos.values()].sort((a, b) => b.vezes - a.vezes || b.conf - a.conf);
   }
 
+  // A linha da data relida de perto. Numa mesa com vários papéis a letra da data tem de 8 a 14 pontos
+  // de altura e os dígitos se confundem (5, 6, 8, 9); a linha sozinha, em tons de cinza e em três
+  // tamanhos, dá mais três leituras dela (em preto e branco, nesse tamanho, vira borrão). A linha é
+  // achada pela data ou pela hora já lidas (a hora costuma sair mesmo quando a data sai torta); até
+  // duas linhas. Devolve os textos lidos: quem decide a data é buildResult (leitura/texto.js), onde
+  // a releitura só confirma ou desempata a data que as leituras do papel viram: relida, a mesma
+  // letra confunde os mesmos dígitos. Medido nas fotos reais (NOTAS, decisão 38).
+  async function lerDataDePerto(img, worker, readings) {
+    const r = readings.filter(x => x.frame && x.words).sort((a, b) => goodWords(b) - goodWords(a))[0];
+    if (!r) return [];
+    const f = r.frame, ws = r.words.filter(w => w.bbox && w.text);
+    // palavra com cara de data ("20/11/26", "28/1") ou de hora ("16:10:48", "20H58"); o CNPJ ("000/0001") não entra
+    const alvos = ws.filter(w => /\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}|(?:^|\D)\d{1,2}\/\d{1,2}(?:\D|$)|\d{1,2}[:hH]\d{2}/.test(w.text));
+    const vistos = [], textos = [];
+    await worker.setParameters({ tessedit_pageseg_mode: '7' });   // one line of text
+    try {
+      for (const a of alvos) {
+        const h = a.bbox.y1 - a.bbox.y0, meio = (a.bbox.y0 + a.bbox.y1) / 2;
+        if (vistos.some(v => Math.abs(v - meio) < h)) continue;   // outra palavra da mesma linha
+        if (vistos.push(meio) > 2) break;
+        const linha = ws.filter(w => { const c = (w.bbox.y0 + w.bbox.y1) / 2; return c >= a.bbox.y0 - 0.3 * h && c <= a.bbox.y1 + 0.3 * h; });
+        const x0 = Math.min(...linha.map(w => w.bbox.x0)) - h, x1 = Math.max(...linha.map(w => w.bbox.x1)) + h;
+        const cx = Math.max(0, Math.round(f.cx + x0 / f.scale)), cy = Math.max(0, Math.round(f.cy + (a.bbox.y0 - 0.5 * h) / f.scale));
+        const region = { cx, cy, cw: Math.min(Math.round((x1 - x0) / f.scale), f.width - cx), ch: Math.min(Math.round(2 * h / f.scale), f.height - cy) };
+        if (region.cw < 8 || region.ch < 4) continue;
+        for (const vezes of [4, 3, 2.5]) {   // a linha de letra grande (foto de perto) não passa de 800 pontos vezes o aumento
+          const res = await worker.recognize(buildOcrCanvas(img, r.rot, false, Math.round(Math.min(region.cw, 800) * vezes), region));
+          const texto = String(res.data.text || '').trim();
+          if (/\d/.test(texto)) textos.push(texto);
+        }
+      }
+    } finally {
+      await worker.setParameters({ tessedit_pageseg_mode: '6' });   // back to the engine's default (one block)
+    }
+    return textos;
+  }
+
   function findTextBox(src, SMALL = 400) {
     const { count, gw, gh, CELL, k } = letterGrid(src, SMALL);
     const cells = new Uint8Array(gw * gh);
@@ -781,7 +818,7 @@
   // readings, the search for the right position when the first comes out
   // bad, and the QR codes and barcodes. tipoPedido is the type chosen in the
   // pop-up ('auto' to find out); aviso(text) tells the screen what is going on.
-  // Returns { readings, tipo, codes, tilt, grandes }.
+  // Returns { readings, tipo, codes, tilt, grandes, datas }.
   async function readPaper(img, worker, rotation, label, tipoPedido, aviso) {
     let readings = [];
     let tipo = tipoPedido;
@@ -905,9 +942,16 @@
       readings.push(await read(faixa.rot, false, faixa.largura || 4000, faixa.region));
     }
 
+    // A linha da data, de perto, nos papéis de compra (canhoto, cupom, conta)
+    let datas = [];
+    if (L.tipo(tipo).dataDaCompra) {
+      aviso(label + 'Lendo a data mais de perto...');
+      datas = await lerDataDePerto(img, worker, readings);
+    }
+
     aviso(label + 'Procurando QR code e código de barras...');
     const codes = img._presetText ? [] : await L.lerCodigos(img);
-    return { readings, tipo, codes, tilt: tilt.a, grandes };
+    return { readings, tipo, codes, tilt: tilt.a, grandes, datas };
   }
 
 
