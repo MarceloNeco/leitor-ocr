@@ -96,12 +96,17 @@
 //    lida torta e "N.ESTAB." não viram nome de loja.
 // 20. Opções de valor que enganam e a data da compra (regras de texto, dados
 //    inventados): sem "R$" na frente, um espaço não é ponto de milhar ("6 482,30"
-//    não vira a opção 6.482,30); a opção que só tem "R$" na linha não é oferecida
-//    quando outra leitura do mesmo papel viu esse número (ou um a um dígito dele)
-//    numa linha de desconto; a que tem palavra de valor continua. Num papel de
+//    não vira a opção 6.482,30); uma opção não é oferecida
+//    quando alguma leitura do mesmo papel viu esse número (ou um a um dígito dele)
+//    só numa linha de desconto; o número que a mesma leitura também viu numa
+//    linha de valor (subtotal igual ao total) continua. Num papel de
 //    compra, o ano lido impossível (futuro, ou de mais de cinco anos) não joga a
 //    data fora: o dia e o mês valem com o ano mais recente, se a data cair nos
 //    últimos seis meses; data futura não é data de compra; em texto livre nada muda.
+//    A linha da data é relida de perto (três tamanhos): a releitura confirma ou
+//    desempata o dia e o mês que as leituras do papel leram, nunca troca, e só
+//    preenche sozinha com duas releituras iguais; o ano em que as leituras
+//    discordam é o mais recente. Na foto de três canhotos, a linha de cada um é achada.
 // Também avisa se a versão do sw.js não bate com a do index.html.
 
 const fs = require('fs');
@@ -523,7 +528,10 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   const cupomImpostos = file('cupom-impostos.txt', ['MERCADO FICTICIO', 'EMPRESA FICTICIA COMERCIO LTDA', 'CNPJ: ' + cnpjFicticio, 'DOCUMENTO AUXILIAR DA NOTA FISCAL DE CONSUMIDOR ELETRONICA',
     '001 7890000000017 ARROZ BRANCO EXEMPLO 5KG 1 UN X 21,90 2I,90', '002 7890000000024 FEIJAO PRETO EXEMPLO 2 UN X 8,50 I7,00', 'QTD. TOTAL DE ITENS 2',
     'VALOR TOTAL R$ 3B,9O', 'VALOR A PAGAR R$ 3B,9O', 'FORMA DE PAGAMENTO', 'CARTAO DE CREDITO 3B,9O', "'b Totais Incid (Lei Fed 12.741/2012): R$ 9,06", 'EMISSAO: 10/10/2026 14:05', ''].join('\n'));
-  const canhotoVelho = file('canhoto-velho.txt', ['VIA CLIENTE', 'BAR EXEMPLO ME', 'CNPJ: ' + cnpjFicticio, '10/10/2006 14:07', 'CREDITO A VISTA', 'MASTERCARD ****1234', 'VALOR R$ 36,00', 'AUT 654321 NSU 000123', ''].join('\n'));
+  // o dia e o mês de daqui a 40 dias: com o ano impossível, a data não cai nos últimos seis meses e fica vazia (o ano
+  // impossível com dia e mês recentes é o teste 20)
+  const longeDeHoje = new Date(Date.now() + 40 * 86400000);
+  const canhotoVelho = file('canhoto-velho.txt', ['VIA CLIENTE', 'BAR EXEMPLO ME', 'CNPJ: ' + cnpjFicticio, `${String(longeDeHoje.getDate()).padStart(2, '0')}/${String(longeDeHoje.getMonth() + 1).padStart(2, '0')}/2006 14:07`, 'CREDITO A VISTA', 'MASTERCARD ****1234', 'VALOR R$ 36,00', 'AUT 654321 NSU 000123', ''].join('\n'));
   // canhoto com o valor ilegível e a linha dos tributos com "Trib" lido como "Trip" (foto de 02/11): o 6,53 não pode virar valor nem opção
   const canhotoImpostos = file('canhoto-impostos.txt', ['VIA CLIENTE', 'LOJA EXEMPLO ME', 'CREDITO A VISTA', 'MASTERCARD ****1234', 'VALOR R$ 4B,OO', 'Conf. Lei 12.741/2012 Triputacao aprox. R$6.53 (13.45%) Federal', 'AUT 654321 NSU 000123', ''].join('\n'));
   const receita = file('receita.txt', 'CONSULTORIO EXEMPLO\nRECEITUARIO\nUSO ORAL\nREMEDIO EXEMPLO 500 MG\nTOMAR 1 COMPRIMIDO DE 8 EM 8 HORAS POR 5 DIAS\nDRA. EXEMPLO - CRM 000000\n');
@@ -1307,28 +1315,54 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
     const canhoto = d => `VIA CLIENTE\nPADARIA EXEMPLO LTDA\n${d} 10:42:07 AUT 123456\nVALOR R$ 23,45`;
     const data = (texto, tipo = 'cartao') => { const f = T.parseDocument(texto, tipo).fields.find(x => x.key === 'Data'); return f ? f.val : ''; };
     const rasgado = (palavra, valor = '7,45') => `SUPER EXEMPLO\nCARTAO ****1234\nTotal de ${palavra} no cartao R$ ${valor}\nVIA CLIENTE`;
-    const h = dia(12), depois = dia(-20), longe = dia(-40), velha = dia(400);
-    const votada = tres([canhoto(`${h.dm}/${dois((h.ano + 2) % 100)}`), canhoto(`${h.dm}/1076`), canhoto(`${h.dm}/2076`)]).fields.find(x => x.key === 'Data');
+    const h = dia(12), o = dia(15), depois = dia(-20), longe = dia(-40), velha = dia(400);
+    const semData = 'VIA CLIENTE\nPADARIA EXEMPLO LTDA\nVALOR R$ 23,45';
+    const dataDe = r => (r.fields.find(x => x.key === 'Data') || { val: '' }).val;
     return {
       certa: `${h.dm}/${h.ano}`,
       milharSolto: nums('PADARIA EXEMPLO LTDA\nVIA CLIENTE\nCREDITO A VISTA 6 482,30\nMASTERCARD', 'cartao'),
       milharComCifrao: nums('LOJA EXEMPLO\nVALOR R$ 1 234,56', 'cartao'),
       desconto: tres([rasgado('desconto'), rasgado('descer'), rasgado('descer', '7,48')]).candidates,
-      comPalavra: tres(['LOJA EXEMPLO\nSUBTOTAL 50,00', 'LOJA EXEMPLO\nVALOR R$ 50,00', 'LOJA EXEMPLO\nVALOR R$ 50,80']).candidates,
+      nasDuasLinhas: tres(['LOJA EXEMPLO\nSUBTOTAL 50,00\nTOTAL R$ 50,00', 'LOJA EXEMPLO\nVALOR R$ 50,80', 'LOJA EXEMPLO']).candidates,
       anoFuturo: data(canhoto(`${h.dm}/${dois((h.ano + 2) % 100)}`)),
       anoVelho: data(canhoto(`${h.dm}/1076`)),
-      votada: votada ? votada.val : '',
+      votada: dataDe(tres([canhoto(`${h.dm}/${dois((h.ano + 2) % 100)}`), canhoto(`${h.dm}/1076`), canhoto(`${h.dm}/2076`)])),
       futura: data(canhoto(`${depois.dm}/${depois.ano}`)),
       anoImpossivelLonge: data(canhoto(`${longe.dm}/2076`)),
       velha: data(canhoto(`${velha.dm}/${velha.ano}`)), velhaCerta: `${velha.dm}/${velha.ano}`,
-      livre: data(`AVISO EXEMPLO\nReuniao marcada para ${depois.dm}/${depois.ano}`, 'livre'), livreCerta: `${depois.dm}/${depois.ano}`
+      livre: data(`AVISO EXEMPLO\nReuniao marcada para ${depois.dm}/${depois.ano}`, 'livre'), livreCerta: `${depois.dm}/${depois.ano}`,
+      // a linha da data relida de perto: duas leituras do papel com o ano trocado por um ano possível (o do ano
+      // passado) e três releituras com o ano certo; e a releitura preenche a data que nenhuma leitura leu
+      dePerto: dataDe(T.buildResult([lida(canhoto(`${h.dm}/${h.ano - 1}`)), lida(canhoto(`${h.dm}/${h.ano - 1}`), true), lida('VIA CLIENTE\nVALOR R$ 23,45', 'faixa')], 'cartao', [], 0, [],
+        [`${h.dm}/${dois(h.ano % 100)} 10:42:07 AUT 123456`, `${h.dm}/${dois(h.ano % 100)} 10:42:07`, `${h.dm}/${dois(h.ano % 100)} 10:42:01 AUT`])),
+      soDePerto: dataDe(T.buildResult([lida('VIA CLIENTE\nPADARIA EXEMPLO LTDA\nVALOR R$ 23,45'), lida('VIA CLIENTE\nVALOR R$ 23,45', true)], 'cartao', [], 0, [], [`${h.dm}/${dois(h.ano % 100)} 10:42:07`, `${h.dm}/${dois(h.ano % 100)} 10:42`])),
+      semReler: dataDe(T.buildResult([lida(canhoto(`${h.dm}/${h.ano - 1}`)), lida(canhoto(`${h.dm}/${h.ano - 1}`), true)], 'cartao', [], 0)), anoPassado: `${h.dm}/${h.ano - 1}`,
+      // relida de perto, a mesma letra confunde os mesmos dígitos ("8" lido "6" nas três releituras): a releitura não
+      // troca o dia que uma leitura do papel leu, só desempata; e sozinha só preenche com duas releituras iguais
+      pertoNaoTroca: dataDe(T.buildResult([lida(canhoto(`${h.dm}/${h.ano}`)), lida(semData, true), lida(semData, 'faixa')], 'cartao', [], 0, [], [1, 2, 3].map(() => `${o.dm}/${dois(o.ano % 100)} 10:42:07`))),
+      desempata: [h, o].map(d => dataDe(T.buildResult([lida(canhoto(`${h.dm}/${h.ano}`)), lida(canhoto(`${o.dm}/${o.ano}`), true), lida(semData, 'faixa')], 'cartao', [], 0, [], [1, 2].map(() => `${d.dm}/${dois(d.ano % 100)} 10:42:07`)))),
+      outra: `${o.dm}/${o.ano}`,
+      umaSoDePerto: dataDe(T.buildResult([lida(semData), lida(semData, true)], 'cartao', [], 0, [], [`${h.dm}/${dois(h.ano % 100)} 10:42:07`, `${o.dm}/${dois(o.ano % 100)} 10:42:07`])),
+      // o ano em que as leituras discordam é o mais recente: duas leram o ano passado, uma leu este
+      anoMaisRecente: dataDe(tres([canhoto(`${h.dm}/${h.ano - 1}`), canhoto(`${h.dm}/${h.ano - 1}`), canhoto(`${h.dm}/${h.ano}`)]))
     };
   });
-  check(r20.milharSolto.length === 0 && r20.milharComCifrao.join() === '1234.56' && r20.desconto.length === 0 && r20.comPalavra.includes(50),
-    `opções de valor: "6 482,30" sem "R$" não vira opção (${JSON.stringify(r20.milharSolto)}) e "R$ 1 234,56" continua (${JSON.stringify(r20.milharComCifrao)}); o total de desconto que duas leituras leram sem a palavra não é oferecido (${JSON.stringify(r20.desconto)}); a opção com palavra de valor continua (${JSON.stringify(r20.comPalavra)})`);
+  check(r20.milharSolto.length === 0 && r20.milharComCifrao.join() === '1234.56' && r20.desconto.length === 0 && r20.nasDuasLinhas.includes(50),
+    `opções de valor: "6 482,30" sem "R$" não vira opção (${JSON.stringify(r20.milharSolto)}) e "R$ 1 234,56" continua (${JSON.stringify(r20.milharComCifrao)}); o total de desconto que duas leituras leram sem a palavra não é oferecido (${JSON.stringify(r20.desconto)}); o número que a mesma leitura viu no subtotal e no total continua (${JSON.stringify(r20.nasDuasLinhas)})`);
   check(r20.anoFuturo === r20.certa && r20.anoVelho === r20.certa && r20.votada === r20.certa && r20.futura === '' && r20.anoImpossivelLonge === ''
     && r20.velha === r20.velhaCerta && r20.livre === r20.livreCerta,
     `data da compra: ano futuro "${r20.anoFuturo}", ano de mil anos atrás "${r20.anoVelho}" e três leituras com anos impossíveis "${r20.votada}" dão ${r20.certa}; data futura "${r20.futura}" e dia e mês de mais de seis meses com ano impossível "${r20.anoImpossivelLonge}" ficam vazios; data antiga possível continua (${r20.velha}); texto livre guarda a data futura (${r20.livre})`);
+  check(r20.dePerto === r20.certa && r20.soDePerto === r20.certa && r20.semReler === r20.anoPassado && r20.anoMaisRecente === r20.certa,
+    `linha da data relida de perto: o ano que três releituras leram (${r20.certa}) vale mais que o ano passado de duas leituras do papel: "${r20.dePerto}"; duas releituras iguais preenchem a data que nenhuma leitura leu: "${r20.soDePerto}"; sem releitura, vale o que as leituras leram (${r20.semReler}); entre leituras do papel, o ano em que discordam é o mais recente: "${r20.anoMaisRecente}"`);
+  check(r20.pertoNaoTroca === r20.certa && r20.desempata.join() === [r20.certa, r20.outra].join() && r20.umaSoDePerto === '',
+    `a releitura de perto não troca o dia que uma leitura do papel leu: "${r20.pertoNaoTroca}" (é ${r20.certa}, três releituras leram ${r20.outra}); desempata duas leituras que discordam: ${JSON.stringify(r20.desempata)}; e duas releituras diferentes, sozinhas, não preenchem a data: "${r20.umaSoDePerto}"`);
+  await page.close();
+  // a foto: nos três canhotos da mesa de mentira do teste 17, a linha da data é achada e relida (o texto relido traz a data pintada)
+  page = await open();
+  await send(page, [mesaCanhotos], 'auto', true);
+  const relidas = await page.evaluate(() => papers.map(p => p.datas || []));
+  check(relidas.length === 3 && ['10/11/2026', '11/11/2026', '12/11/2026'].every((d, i) => relidas[i].filter(t => t.includes(d)).length >= 2),
+    `foto de três canhotos: a linha da data de cada um é relida de perto (${JSON.stringify(relidas.map(l => l.length))} releituras; com a data pintada: ${JSON.stringify(['10/11/2026', '11/11/2026', '12/11/2026'].map((d, i) => (relidas[i] || []).filter(t => t.includes(d)).length))})`);
   await page.close();
 
   check(external.size === 0, 'nenhum pedido para fora do app' + (external.size ? ': ' + [...external].join(', ') : ''));
