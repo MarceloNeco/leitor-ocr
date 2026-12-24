@@ -252,6 +252,7 @@
   L.registrarLeitor({
     id: 'nfce',
     vitais: ['Valor'],
+    dataDaCompra: true,   // a data é a da compra: nunca futura, quase sempre recente (anoDaCompra, em leitura/texto.js)
     sinais: /NFC-?E|NOTA FISCAL|CUPOM FISCAL|DANFE|CONSUMIDOR|CHAVE DE ACESSO|PROTOCOLO DE AUTORIZA|TRIBUT|\bSAT\b|ITENS|UN\s?X|VL\.?\s?ITEM|EMISS[AÃ]O|QTDE?\b/g,
     // "VALOR à PAGAR": a foto troca o A; a forma de pagamento (CARTAO DE CREDITO 150,45; CRÉDITO À VISTA R$ 53,29 num canhoto lido como cupom) também carrega o valor pago
     palavras: /VALOR\s?\S{0,2}\s?PAGAR|VALOR PAGO|TOTAL A PAGAR|VALOR TOTAL|[TIF1]OTAL|A PAGAR|PAGO|VALOR|CR[EÉ]DITO|D[EÉ]BITO|CART[AÃ]O|\bPIX\b/,
