@@ -1780,8 +1780,11 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   pgAntigo.waitForSelector('#papersDialog[open]', { timeout: 120000 }).then(() => pgAntigo.click('#btnPapersOne')).catch(() => {});
   const leuAntigo = await pgAntigo.waitForFunction(() => document.getElementById('fieldsEditorCard').style.display === 'flex', null, { timeout: 120000 }).then(() => true, () => false);
   const valorAntigo = leuAntigo ? (await fieldsOf(pgAntigo)).Valor : '(a leitura não terminou em 2 minutos)';
-  check(semPermissao && valorAntigo === 'R$ 60,00' && recusasAntigo.length === 0, `em navegador que não aceita a permissão de WebAssembly do cabeçalho, a foto é lida assim mesmo: Valor=${valorAntigo}${semPermissao ? '' : ' (o teste não tirou a permissão)'}`
-    + (recusasAntigo.length ? '; recusas: ' + [...new Set(recusasAntigo)].join(' | ') : ''));
+  // O segundo leitor (neural, 0.9.13) monta o WebAssembly na própria página: nesse navegador ele é recusado (a recusa
+  // "wasm-eval"), fica de fora e a leitura segue só com o primeiro leitor. Qualquer outra recusa é defeito.
+  const outrasRecusas = recusasAntigo.filter(v => !/^script-src(-elem)? wasm-eval$/.test(v));
+  check(semPermissao && valorAntigo === 'R$ 60,00' && outrasRecusas.length === 0, `em navegador que não aceita a permissão de WebAssembly do cabeçalho, a foto é lida assim mesmo, só com o primeiro leitor: Valor=${valorAntigo}${semPermissao ? '' : ' (o teste não tirou a permissão)'}`
+    + (outrasRecusas.length ? '; recusas: ' + [...new Set(outrasRecusas)].join(' | ') : ''));
   await antigo.close();
   const conferir = (...a) => existe('testes/arquitetura.js') ? require('child_process').spawnSync(process.execPath, [path.join(REPO, 'testes/arquitetura.js'), ...a], { encoding: 'utf8' }) : { status: -1, stdout: '', stderr: '' };
   const conf1 = conferir(), conf2 = conferir('--codigo-estrito');

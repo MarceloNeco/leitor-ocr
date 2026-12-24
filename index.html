@@ -5,8 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <!-- Cabeçalho de segurança: só roda script que é arquivo do próprio app (nada escrito dentro da página, nada de
        outro site), e o app só fala com os quatro serviços de fora que usa: as duas IAs (com a chave da pessoa) e
-       as duas consultas públicas de CNPJ. 'wasm-unsafe-eval' deixa o WebAssembly do próprio app rodar na página (o
-       leitor de fotos não depende disso: roda de arquivo próprio, ver OCR_WORKER em leitura/foto.js).
+       as duas consultas públicas de CNPJ. 'wasm-unsafe-eval' deixa o WebAssembly do próprio app rodar na página: é o
+       que o segundo leitor de fotos (neural, leitura/neural.js) usa. O primeiro leitor não depende disso (roda de
+       arquivo próprio, ver OCR_WORKER em leitura/foto.js): em navegador antigo, que não conhece essa permissão,
+       o neural fica de fora e a foto é lida só com o primeiro.
        Serviço de fora novo: entra aqui e no arquitetura.json (o teste 22 confere os dois). -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' https://generativelanguage.googleapis.com https://api.anthropic.com https://brasilapi.com.br https://minhareceita.org; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Leitor de Comprovantes — Via do Cliente (OCR)</title>
