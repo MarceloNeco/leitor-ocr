@@ -22,7 +22,7 @@
   const tipoDe = mod => !mod ? null : /D[EÉ]BITO/i.test(mod) ? 'debito' : /PIX/i.test(mod) ? 'pix' : /CR[EÉ]DITO/i.test(mod) ? 'credito' : null;
 
   // Parcelas, só no canhoto de maquininha e só pela palavra: "Parcelas: 10", "PARCELADO EM 3X"; à vista
-  // é 1. ("1,000 UN X 0,15" num cupom não é parcela: o "N X" solto dava 8 parcelas num cupom de feira)
+  // é 1. ("1,000 UN X 0,25" num cupom não é parcela: o "N X" solto dava 8 parcelas num cupom de feira)
   function parcelasDe(texto, mod, documento) {
     if (documento !== 'cartao') return null;
     const t = String(texto || '').toUpperCase();
@@ -33,7 +33,7 @@
   }
 
   // Uma compra não é de depois de amanhã nem de mais de 5 anos atrás (papel térmico não dura tanto):
-  // "29/11/2026" num ticket de 18/11 e "04/11/2020" num canhoto de 2026 eram erros de leitura. O
+  // "30/10/2026" num ticket de 19/10 e "05/10/2020" num canhoto de 2026 eram erros de leitura. O
   // motor só aplica a regra dos 5 anos aos papéis de dinheiro que ele reconheceu; aqui vale para todos
   function dataPossivel(d) {
     const m = String(d || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
