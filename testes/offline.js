@@ -77,7 +77,12 @@
 // 14. Ler com IA (nível C), com o Gemini e o Claude simulados por rotas (nada
 //    sai de verdade): sem chave, o botão não aparece; a chave colada em
 //    Ajustes é testada (lista de modelos) e guardada no cofre comum dos apps
-//    SolverONE; um canhoto sem o valor impresso ganha o botão "Ler com IA",
+//    SolverONE (cofre.js), trancada por um PIN que a pessoa cria: nunca em texto
+//    aberto no navegador; com chave guardada, o app pede o PIN ao abrir, e
+//    "Agora não" deixa usar o app trancado (o PIN volta a ser pedido quando a
+//    IA for usada); a chave guardada em texto aberto por uma versão antiga
+//    continua valendo e vai para o cofre; apagar tira do cofre e da cópia
+//    antiga; um canhoto sem o valor impresso ganha o botão "Ler com IA",
 //    que pede confirmação (a foto sai do aparelho) e só manda a foto e o
 //    pedido; o valor lido pela IA vira um botão de um toque, os outros campos
 //    entram marcados; a opção "usar a IA sozinho" lê sem perguntar; saúde
@@ -124,7 +129,15 @@
 //    quinta posição tentada, sai igual nos dois (mesmo valor, mesmas leituras e a mesma
 //    conta de passadas do OCR). E as tentativas de ler QR code e código de barras: o código
 //    que só sai na quarta tentativa é lido mesmo com cada tentativa levando 3 segundos.
-// Também avisa se a versão do sw.js não bate com a do index.html.
+// 22. Diretriz da plataforma: janela.js, cofre.js e o conferidor do manifesto
+//    são cópias sem mexer dos mestres; a tela não tem script escrito dentro
+//    dela e carrega o cofre antes do motor; o cabeçalho de segurança só deixa
+//    rodar script do próprio app e só deixa o app falar com os quatro serviços
+//    de fora declarados (script injetado não roda, pedido para outro endereço
+//    não sai), sem nenhuma recusa no uso normal; num navegador que não aceita
+//    a permissão de WebAssembly do cabeçalho, a foto é lida assim mesmo; o
+//    arquitetura.json passa no conferidor da plataforma e o código bate com ele.
+// Também avisa se a versão do sw.js não bate com a do app.js.
 
 const fs = require('fs');
 const path = require('path');
@@ -270,9 +283,11 @@ let failed = 0;
 const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); if (!ok) failed++; };
 
 (async () => {
+  const existe = f => fs.existsSync(path.join(REPO, f));
   const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8'), sw = fs.readFileSync(path.join(REPO, 'sw.js'), 'utf8');
-  const vApp = (html.match(/APP_VERSION = '([^']+)'/) || [])[1], vSw = (sw.match(/VERSAO = '([^']+)'/) || [])[1];
-  check(vApp === vSw, `versão do index.html (${vApp}) e do sw.js (${vSw}) iguais`);
+  const telaJs = existe('app.js') ? fs.readFileSync(path.join(REPO, 'app.js'), 'utf8') : '';
+  const vApp = (telaJs.match(/APP_VERSION = '([^']+)'/) || [])[1], vSw = (sw.match(/VERSAO = '([^']+)'/) || [])[1];
+  check(vApp === vSw, `versão do app.js (${vApp}) e do sw.js (${vSw}) iguais`);
 
   const server = await serveRepo();
   const base = `http://127.0.0.1:${server.address().port}/`;
@@ -289,6 +304,10 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
     if (url.startsWith(base)) return route.continue();
     external.add(url.split('?')[0]); return route.abort();
   });
+  // Cabeçalho de segurança (22): toda recusa do navegador por causa dele fica anotada aqui
+  const violacoes = [];
+  await context.exposeBinding('__violou', (fonte, v) => { violacoes.push(v); });
+  await context.addInitScript(() => document.addEventListener('securitypolicyviolation', e => { try { window.__violou(`${e.violatedDirective} ${e.blockedURI || ''}`.trim()); } catch (err) { /* segue */ } }));
   // O serviço público de CNPJ (nível B), simulado: responde só os CNPJs de
   // mentira de lojasReceita; os outros, "não encontrado". receitaFora derruba o
   // primeiro serviço, para o app tentar o segundo.
@@ -313,7 +332,7 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
     if (/\/models(\?|$)/.test(u)) { pedidosIA.push({ quem: 'gemini', o: 'lista', chave: req.headers()['x-goog-api-key'] || '' }); return route.fulfill({ status: 200, contentType: 'application/json', headers: corsIA,
       body: JSON.stringify({ models: [{ name: 'models/gemini-2.5-flash-lite', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-3.1-flash', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-2.5-pro', supportedGenerationMethods: ['generateContent'] }, { name: 'models/text-embedding-004', supportedGenerationMethods: ['embedContent'] }] }) }); }
     const corpo = JSON.parse(req.postData() || '{}'), parts = (corpo.contents && corpo.contents[0] && corpo.contents[0].parts) || [];
-    pedidosIA.push({ quem: 'gemini', o: 'leitura', modelo: (u.match(/models\/([^:]+)/) || [])[1], partes: parts.map(p => p.text ? 'texto' : p.inline_data ? p.inline_data.mime_type : '?'), corpo: req.postData() || '' });
+    pedidosIA.push({ quem: 'gemini', o: 'leitura', chave: req.headers()['x-goog-api-key'] || '', modelo: (u.match(/models\/([^:]+)/) || [])[1], partes: parts.map(p => p.text ? 'texto' : p.inline_data ? p.inline_data.mime_type : '?'), corpo: req.postData() || '' });
     if (iaFora) return route.fulfill({ status: iaFora, contentType: 'application/json', headers: corsIA, body: JSON.stringify({ error: { message: 'quota' } }) });
     return route.fulfill({ status: 200, contentType: 'application/json', headers: corsIA, body: JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(leituraIA) }] } }] }) });
   });
@@ -459,6 +478,7 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   const cupomLanche = cupomDe('LANCHONETE DO ZE', cnpjLanche), cupomPadaria = cupomDe('PADARIA EXEMPLO', cnpjPadaria), cupomAgencia = cupomDe('EXEMPLO AGENCIA', cnpjAgencia), cupomMercearia = cupomDe('MERCEARIA EXEMPLO ME', cnpjMercearia), cupomBoteco = cupomDe('BOTECO DO ZE', cnpjBoteco);
   // canhoto sem o valor impresso (14): a leitura normal fica sem valor, e a IA de mentira lê 36,00
   const semValor = await shot(`<div style="width:520px;padding:40px 30px;font:bold 26px monospace;color:#111;background:#fff;line-height:1.6;">VIA CLIENTE (1)<br>BAR EXEMPLO ME<br>10/10/2026 14:07<br>CREDITO A VISTA<br><br>AUT 654321 NSU 000123</div>`, 'sem-valor.png');
+  const semValor2 = await shot(`<div style="width:520px;padding:40px 30px;font:bold 26px monospace;color:#111;background:#fff;line-height:1.6;">VIA CLIENTE (1)<br>BAR EXEMPLO ME<br>10/10/2026 14:09<br>CREDITO A VISTA<br><br>AUT 654322 NSU 000124</div>`, 'sem-valor-2.png');
   // a nota fotografada da 13 (o QR code vem de um leitor de códigos trocado no teste)
   const cupomFoto = await shot(`<div style="width:560px;padding:30px;font:bold 22px monospace;color:#111;background:#fff;line-height:1.5;white-space:pre-line">${cupom(cnpjLanche, '61,75').replace(/DESCONTO R\$ 1,50\n/, '')}</div>`, 'cupom-foto.png');
   // (18) ordem de serviço de oficina de mentira, em foto: cabeçalho com o cliente (que nunca vira campo),
@@ -597,6 +617,28 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
     pg.waitForSelector('#papersDialog[open]', { timeout: 300000 }).then(() => pg.click(separar ? '#btnPapersMany' : '#btnPapersOne')).catch(() => {});
     return readTabs(pg);
   };
+  // Cofre das chaves (cofre.js): a janela do PIN (criar: dois campos; abrir: um). Devolve o título e o motivo
+  // mostrados. agoraNao = a pessoa toca em "Agora não" e segue com o cofre trancado
+  const PIN = 'pin-de-teste-1';
+  const janelaCofre = async (pg, agoraNao = false) => {
+    await pg.waitForSelector('#solver-cofre input[type=password]', { timeout: 30000 });
+    const texto = await pg.$eval('#solver-cofre', e => e.textContent);
+    if (agoraNao) await pg.click('#solver-cofre button:has-text("Agora não")');
+    else {
+      for (const c of await pg.$$('#solver-cofre input[type=password]')) await c.fill(PIN);
+      await pg.click('#solver-cofre button[type=submit]');
+      // se o aparelho de teste oferecer a digital, a resposta é "Agora não"
+      await pg.waitForFunction(() => !document.getElementById('solver-cofre') || document.querySelector('#solver-cofre [data-sc="oferta-nao"]'), null, { timeout: 30000 });
+      const oferta = await pg.$('#solver-cofre [data-sc="oferta-nao"]');
+      if (oferta) await oferta.click();
+    }
+    await pg.waitForSelector('#solver-cofre', { state: 'detached', timeout: 30000 });
+    return texto;
+  };
+  // tudo o que o navegador guarda em texto que qualquer um lê (localStorage e sessionStorage), num texto só
+  const guardadoAberto = pg => pg.evaluate(() => [localStorage, sessionStorage].map(s => Array.from({ length: s.length }, (x, i) => s.key(i) + '=' + s.getItem(s.key(i))).join('\n')).join('\n'));
+  const estadoCofre = pg => pg.evaluate(() => ({ aberta: localStorage.getItem('dgo:global:chaves-ia'), cofre: localStorage.getItem('dgo:global:cofre') !== null, nomes: SolverCofre.nomes().join(), modelos: localStorage.getItem('dgo:global:ia-modelos'),
+    status: [...document.querySelectorAll('#iaProvedores .ia-prov')].map(e => e.dataset.prov + ':' + (e.querySelector('.ia-prov-status').textContent.includes('guardada') ? 'guardada' : 'sem chave')).join() }));
   const saved = (pg, files) => pg.evaluate(async fs => { const out = {}; for (const f of fs) out[f] = !!(await caches.match(Leitura.url(f))); return out; }, files);
 
   // 0. a cópia de outro app e a antiga do próprio leitor existem antes
@@ -1119,22 +1161,36 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   await page.waitForFunction(() => /não parece uma chave/.test(document.querySelector('.ia-prov[data-prov="gemini"] .ia-prov-msg').textContent));
   await page.fill('.ia-prov[data-prov="gemini"] .ia-chave', 'AIzaTESTE1234567890abcdefghij');
   await page.click('.ia-prov[data-prov="gemini"] button[data-acao="salvar"]');
+  // a primeira chave: o cofre pede para a pessoa criar o PIN que tranca as chaves
+  const criarIA14 = await janelaCofre(page);
   await page.waitForFunction(() => document.querySelector('.ia-prov[data-prov="gemini"] .ia-prov-status').textContent.includes('guardada'));
-  const cofreIA14 = await page.evaluate(() => [localStorage.getItem('dgo:global:chaves-ia'), localStorage.getItem('dgo:global:ia-modelos')]);
-  check(pedidosIA.filter(p => p.o === 'lista').length === 1 && cofreIA14[0] === JSON.stringify({ gemini: 'AIzaTESTE1234567890abcdefghij' }) && cofreIA14[1] === JSON.stringify({ gemini: 'gemini-3.1-flash' }),
-    `chave com formato errado é recusada sem sair do aparelho; a certa é testada na lista de modelos e guardada no cofre comum dos apps SolverONE (modelo ${JSON.parse(cofreIA14[1] || '{}').gemini})`);
+  const cofreIA14 = await estadoCofre(page), abertoIA14 = await guardadoAberto(page);
+  check(pedidosIA.filter(p => p.o === 'lista').length === 1 && /Proteger as chaves de IA/.test(criarIA14) && /guardar a chave/i.test(criarIA14) && cofreIA14.cofre && cofreIA14.nomes === 'ia:gemini' && cofreIA14.modelos === JSON.stringify({ gemini: 'gemini-3.1-flash' }),
+    `chave com formato errado é recusada sem sair do aparelho; a certa é testada na lista de modelos e guardada no cofre comum dos apps SolverONE, com um PIN criado na hora (modelo ${JSON.parse(cofreIA14.modelos || '{}').gemini}; no cofre: ${cofreIA14.nomes})`);
+  check(cofreIA14.aberta === null && !abertoIA14.includes('AIzaTESTE1234567890abcdefghij') && !abertoIA14.includes(PIN), 'a chave e o PIN não ficam em texto aberto em lugar nenhum do navegador');
   await page.close();
+  // com chave guardada, o app pede o PIN ao abrir; "Agora não" deixa usar o app com o cofre trancado
   page = await open();
+  const abrirIA14 = await janelaCofre(page, true);
   await send(page, [semValor], 'cartao');
   await page.click('#btnLerIA');
   await page.waitForSelector('#iaDialog[open]');
   const avisoIA14 = await page.$eval('#iaDialogText', e => e.textContent);
   await page.check('#chkIaNaoPerguntar');
   await page.click('#btnIaSim');
+  // a IA precisa da chave: o cofre pede o PIN de novo; "Agora não" = nada sai, e o app explica
+  const usarIA14 = await janelaCofre(page, true);
+  await page.waitForFunction(() => [...document.querySelectorAll('#toastContainer > *')].some(t => /cofre/i.test(t.textContent)), null, { timeout: 30000 });
+  const trancadoIA14 = (await toasts(page)).find(t => /cofre/i.test(t)) || '';
+  check(/Abrir o cofre de chaves/.test(abrirIA14) && /Leitor/.test(abrirIA14) && /Abrir o cofre de chaves/.test(usarIA14) && /trancad/i.test(trancadoIA14) && pedidosIA.filter(p => p.o === 'leitura').length === 0 && await page.$('#btnLerIA') !== null,
+    `com chave guardada, o app pede o PIN ao abrir; com "Agora não" o app funciona trancado, e a IA sem o PIN não manda nada: "${trancadoIA14.slice(0, 80)}"`);
+  // de novo, agora com o PIN: a leitura sai com a chave guardada
+  await page.click('#btnLerIA');
+  await janelaCofre(page);
   await page.waitForSelector('#btnUsarValorIA', { timeout: 30000 });
   const depIA14 = await camposIA(page);
   const leitura1IA14 = pedidosIA.filter(p => p.o === 'leitura');
-  const soFotoIA14 = leitura1IA14.length === 1 && leitura1IA14[0].partes.join(',') === 'texto,image/jpeg' && !/leitor_|dgo:|BAR EXEMPLO|654321/.test(leitura1IA14[0].corpo.replace(/"data":"[^"]*"/, ''));
+  const soFotoIA14 = leitura1IA14.length === 1 && leitura1IA14[0].chave === 'AIzaTESTE1234567890abcdefghij' && leitura1IA14[0].partes.join(',') === 'texto,image/jpeg' && !/leitor_|dgo:|BAR EXEMPLO|654321/.test(leitura1IA14[0].corpo.replace(/"data":"[^"]*"/, ''));
   check(/vai para Google/.test(avisoIA14) && soFotoIA14 && depIA14.find(f => f.key === 'Valor').val === '' && depIA14.find(f => f.key === 'Bandeira' && f.ia && f.val === 'MASTERCARD') && depIA14.find(f => f.key === 'Cartão' && f.ia && f.val === 'final 1234'),
     `o botão pede confirmação ("${avisoIA14.slice(0, 60)}..."); só a foto e o pedido saem; a IA preenche o que faltava, marcado; o valor NÃO entra sozinho`);
   await page.click('#btnUsarValorIA');
@@ -1144,6 +1200,7 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   await page.close();
   // saúde sempre pergunta, mesmo depois de "não perguntar de novo"; "Agora não" não manda nada
   page = await open();
+  await janelaCofre(page);
   // o tipo de saúde fica em "Outros tipos de documento", recolhido
   await page.setInputFiles('#fileInputGallery', [semValor]);
   await page.waitForSelector('#docTypeDialog[open]', { timeout: 60000 });
@@ -1161,6 +1218,7 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   // a cota acabou: avisoIA14 em linguagem simples, nada quebra
   iaFora = 429;
   page = await open();
+  await janelaCofre(page);
   await send(page, [semValor], 'cartao');
   await page.click('#btnLerIA');
   await page.waitForFunction(() => [...document.querySelectorAll('#toastContainer > *')].some(t => /cota/.test(t.textContent)), null, { timeout: 30000 });
@@ -1169,21 +1227,41 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   await page.close();
   // "usar a IA sozinho": o canhoto sem valor vai para a IA sem perguntar
   page = await open();
+  await janelaCofre(page);
   await page.click('.nav-tab-btn[data-tab="tab-settings"]');
   await page.check('#chkIaSozinha');
   await page.click('.nav-tab-btn[data-tab="tab-capture"]');
   await send(page, [semValor], 'cartao');
   await page.waitForSelector('#btnUsarValorIA', { timeout: 30000 });
   check(!(await page.$eval('#iaDialog', d => d.open)) && (await camposIA(page)).find(f => f.key === 'Bandeira' && f.ia), `com "usar a IA sozinho" ligado, o canhoto sem valor vai para a IA sem perguntar e volta com a sugestão`);
+  await page.close();
+  // "usar a IA sozinho" com o cofre trancado e dois canhotos sem valor: o PIN é pedido uma vez só; com "Agora não",
+  // nada sai e os canhotos ficam como o aparelho leu
+  page = await open();
+  await janelaCofre(page, true);
+  const antesTrancadoIA14 = pedidosIA.length;
+  // (a janela do PIN aparece assim que os dois são lidos: as abas só são conferidas depois dela)
+  await page.setInputFiles('#fileInputGallery', [semValor, semValor2]);
+  await page.waitForSelector('#docTypeDialog[open]', { timeout: 60000 });
+  await page.click('#docTypeDialog button[data-tipo="cartao"]');
+  await janelaCofre(page, true);
+  const doisIA14 = await readTabs(page);
+  await page.waitForFunction(() => [...document.querySelectorAll('#toastContainer > *')].some(t => /cofre/i.test(t.textContent)), null, { timeout: 30000 });
+  await page.waitForTimeout(1500);
+  check(doisIA14.tabs.length === 2 && await page.$('#solver-cofre') === null && pedidosIA.length === antesTrancadoIA14 && await page.$('#btnUsarValorIA') === null,
+    `"usar a IA sozinho" com o cofre trancado: o PIN é pedido uma vez só para os ${doisIA14.tabs.length} canhotos; com "Agora não", nada sai do aparelho`);
   await page.click('.nav-tab-btn[data-tab="tab-settings"]');
   await page.uncheck('#chkIaSozinha');
-  // a chave do Claude: cabeçalhos certos, resposta com cerca de código, "usar esta" e apagar
+  // a chave do Claude: cabeçalhos certos, resposta com cerca de código, "usar esta" e apagar. Guardar uma chave
+  // com o cofre trancado pede o PIN
   await page.fill('.ia-prov[data-prov="anthropic"] .ia-chave', 'sk-ant-teste-1234567890abcdef');
   await page.click('.ia-prov[data-prov="anthropic"] button[data-acao="salvar"]');
+  await janelaCofre(page);
   await page.waitForFunction(() => document.querySelector('.ia-prov[data-prov="anthropic"] .ia-prov-status').textContent.includes('guardada'));
   await page.check('input[name="iaUsar"][value="anthropic"]');
   await page.close();
   page = await open();
+  await janelaCofre(page);
   await send(page, [semValor], 'cartao');
   await page.click('#btnLerIA');
   await page.waitForSelector('#btnUsarValorIA', { timeout: 30000 });
@@ -1192,10 +1270,114 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
     && claudeIA14[1].partes.join(',') === 'image/jpeg,text' && /Claude/.test(await page.$eval('.ia-resumo', e => e.textContent)),
     `Claude: chave testada, modelo ${claudeIA14[1] && claudeIA14[1].modelo}, cabeçalhos do navegador, só foto e pedido; a resposta com cerca de código é entendida (${JSON.stringify(claudeIA14.map(c => Object.assign({}, c, { corpo: undefined })))})`);
   await page.click('.nav-tab-btn[data-tab="tab-settings"]');
+  const semChaveIA14 = prov => page.waitForFunction(p => document.querySelector(`.ia-prov[data-prov="${p}"] .ia-prov-status`).textContent === 'sem chave', prov, { timeout: 30000 });
   await page.click('.ia-prov[data-prov="anthropic"] button[data-acao="apagar"]');
+  await semChaveIA14('anthropic');
   await page.click('.ia-prov[data-prov="gemini"] button[data-acao="apagar"]');
-  const cofreFimIA14 = await page.evaluate(() => [localStorage.getItem('dgo:global:chaves-ia'), localStorage.getItem('dgo:global:ia-modelos')]);
-  check(cofreFimIA14[0] === '{}' && cofreFimIA14[1] === '{}' && await page.$$eval('#iaProvedores .ia-prov-status', e => e.every(x => x.textContent === 'sem chave')), 'apagar as chaves limpa o cofre e os modelos');
+  await semChaveIA14('gemini');
+  const cofreFimIA14 = await estadoCofre(page);
+  check(cofreFimIA14.nomes === '' && cofreFimIA14.aberta === null && cofreFimIA14.modelos === '{}' && cofreFimIA14.status === 'gemini:sem chave,anthropic:sem chave', `apagar as chaves limpa o cofre e os modelos (${JSON.stringify(cofreFimIA14)})`);
+  // quem já tinha chave guardada por uma versão antiga (em texto aberto) e nunca criou o cofre: a chave continua
+  // valendo; ao abrir, o cofre se oferece para protegê-la; no primeiro uso a pessoa cria o PIN e a chave entra no cofre
+  await page.evaluate(async () => {
+    await SolverCofre.apagarCofre();
+    localStorage.setItem('dgo:global:chaves-ia', JSON.stringify({ gemini: 'AIzaANTIGA1234567890abcdefghij', anthropic: 'sk-ant-antiga-1234567890abcdef' }));
+  });
+  await page.close();
+  page = await open();
+  const ofertaAntigaIA14 = await janelaCofre(page, true);
+  const antesAntigaIA14 = await estadoCofre(page), leiturasAntesIA14 = pedidosIA.filter(p => p.o === 'leitura').length;
+  await send(page, [semValor], 'cartao');
+  await page.click('#btnLerIA');
+  const criarAntigaIA14 = await janelaCofre(page);
+  await page.waitForSelector('#btnUsarValorIA', { timeout: 30000 });
+  const leituraAntigaIA14 = pedidosIA.filter(p => p.o === 'leitura').slice(leiturasAntesIA14), depoisAntigaIA14 = await estadoCofre(page);
+  check(/Proteger as chaves de IA/.test(ofertaAntigaIA14) && antesAntigaIA14.status === 'gemini:guardada,anthropic:guardada' && !antesAntigaIA14.cofre && /Proteger as chaves de IA/.test(criarAntigaIA14)
+    && leituraAntigaIA14.length === 1 && leituraAntigaIA14[0].quem === 'anthropic' && leituraAntigaIA14[0].chave === 'sk-ant-antiga-1234567890abcdef' && depoisAntigaIA14.nomes === 'ia:anthropic,ia:gemini',
+    `chave guardada por uma versão antiga continua valendo: o app mostra "chave guardada", pede para criar o PIN no primeiro uso, lê com ela (${leituraAntigaIA14.map(l => l.quem).join()}) e põe as duas no cofre (${depoisAntigaIA14.nomes})`);
+  // apagar tira do cofre e da cópia antiga: a chave apagada não volta, nem com o cofre trancado; a outra fica
+  await page.click('.nav-tab-btn[data-tab="tab-settings"]');
+  await page.click('.ia-prov[data-prov="gemini"] button[data-acao="apagar"]');
+  await semChaveIA14('gemini');
+  const umaIA14 = await estadoCofre(page), abertoUmaIA14 = await guardadoAberto(page);
+  await page.close();
+  page = await open();
+  await janelaCofre(page, true);
+  const trancadaUmaIA14 = await estadoCofre(page);
+  await page.click('.nav-tab-btn[data-tab="tab-settings"]');
+  await page.click('.ia-prov[data-prov="anthropic"] button[data-acao="apagar"]');
+  await janelaCofre(page);
+  await semChaveIA14('anthropic');
+  const nenhumaIA14 = await estadoCofre(page), abertoNenhumaIA14 = await guardadoAberto(page);
+  check(umaIA14.nomes === 'ia:anthropic' && umaIA14.status === 'gemini:sem chave,anthropic:guardada' && !abertoUmaIA14.includes('AIzaANTIGA') && trancadaUmaIA14.status === 'gemini:sem chave,anthropic:guardada'
+    && nenhumaIA14.nomes === '' && nenhumaIA14.aberta === null && nenhumaIA14.status === 'gemini:sem chave,anthropic:sem chave' && !abertoNenhumaIA14.includes('sk-ant-antiga'),
+    'apagar uma chave tira do cofre e da cópia antiga em texto aberto: ela não volta ao reabrir o app, e a outra chave continua guardada; apagar com o cofre trancado pede o PIN');
+  await page.close();
+  // chave deixada por OUTRO app antigo, no outro lugar em texto aberto que o cofre conhece ('dgo:global:ia'): apagar
+  // tira a chave de lá também (o resto do que o outro app guardou fica) e ela não volta ao reabrir
+  const abertaEm = (pg, k) => pg.evaluate(k => localStorage.getItem(k), k);
+  const janelaSeVier = async pg => { if (await pg.waitForSelector('#solver-cofre input[type=password]', { timeout: 4000 }).then(() => true, () => false)) { await janelaCofre(pg, true); return true; } return false; };
+  page = await open();
+  await page.evaluate(async () => {
+    await SolverCofre.apagarCofre();
+    localStorage.setItem('dgo:global:ia', JSON.stringify({ provedor: 'gemini', chaves: { gemini: 'AIzaOUTROAPP234567890abcdefghij' } }));
+  });
+  await page.close();
+  page = await open();
+  await janelaCofre(page, true);
+  const antesOutroIA14 = await estadoCofre(page);
+  await page.click('.nav-tab-btn[data-tab="tab-settings"]');
+  await page.click('.ia-prov[data-prov="gemini"] button[data-acao="apagar"]');
+  await semChaveIA14('gemini').catch(() => {});
+  const depoisOutroIA14 = await estadoCofre(page), restoOutroIA14 = await abertaEm(page, 'dgo:global:ia');
+  await page.close();
+  page = await open();
+  const voltouOutroIA14 = await janelaSeVier(page), reabertoOutroIA14 = await estadoCofre(page);
+  check(antesOutroIA14.status === 'gemini:guardada,anthropic:sem chave' && depoisOutroIA14.status === 'gemini:sem chave,anthropic:sem chave' && restoOutroIA14 === JSON.stringify({ provedor: 'gemini', chaves: {} })
+    && !voltouOutroIA14 && reabertoOutroIA14.status === 'gemini:sem chave,anthropic:sem chave',
+    `chave deixada por outro app antigo em texto aberto: apagar tira a chave de lá também (fica só o resto: ${restoOutroIA14}) e ela não volta ao reabrir (${reabertoOutroIA14.status})`);
+  // quem veio de uma versão antiga e criou o PIN: a chave está no cofre, mas a cópia antiga em texto aberto fica
+  // (outros apps antigos ainda a usam). O quadro avisa e oferece tirar a cópia; a chave continua no cofre
+  await page.evaluate(() => { localStorage.removeItem('dgo:global:ia'); localStorage.setItem('dgo:global:chaves-ia', JSON.stringify({ gemini: 'AIzaANTIGA1234567890abcdefghij', anthropic: 'sk-ant-antiga-1234567890abcdef' })); });
+  await page.close();
+  page = await open();
+  await janelaCofre(page);
+  await page.waitForFunction(() => SolverCofre.nomes().length === 2, null, { timeout: 30000 });
+  await page.click('.nav-tab-btn[data-tab="tab-settings"]');
+  const avisosIA14 = () => page.$$eval('#iaProvedores .ia-prov', els => els.map(e => e.dataset.prov + ':' + (e.querySelector('.ia-prov-copia') ? 'avisa' : 'não avisa')).join());
+  await page.waitForFunction(() => document.querySelectorAll('#iaProvedores .ia-prov-copia').length === 2, null, { timeout: 5000 }).catch(() => {});
+  const avisoAntesIA14 = await avisosIA14(), textoAvisoIA14 = await page.$eval('#iaProvedores', e => (e.querySelector('.ia-prov-copia') || { textContent: '' }).textContent);
+  const tirarIA14 = await page.$('.ia-prov[data-prov="gemini"] button[data-acao="tirar-copia"]');
+  if (tirarIA14) { await tirarIA14.click(); await page.waitForFunction(() => !document.querySelector('.ia-prov[data-prov="gemini"] .ia-prov-copia'), null, { timeout: 5000 }).catch(() => {}); }
+  const avisoDepoisIA14 = await avisosIA14(), cofreTirouIA14 = await estadoCofre(page);
+  check(avisoAntesIA14 === 'gemini:avisa,anthropic:avisa' && /fora do cofre/.test(textoAvisoIA14) && /pedir a chave de novo/.test(textoAvisoIA14) && avisoDepoisIA14 === 'gemini:não avisa,anthropic:avisa'
+    && cofreTirouIA14.aberta === JSON.stringify({ anthropic: 'sk-ant-antiga-1234567890abcdef' }) && cofreTirouIA14.nomes === 'ia:anthropic,ia:gemini' && cofreTirouIA14.status === 'gemini:guardada,anthropic:guardada',
+    `cópia antiga da chave fora do cofre: o quadro avisa (${avisoAntesIA14}) e oferece tirar; tirada a do Gemini, a chave continua no cofre e a do outro provedor fica como estava (${avisoDepoisIA14}; no cofre: ${cofreTirouIA14.nomes})`);
+  // guardar uma chave nova (por quem usa o motor: Leitura.ia.guardarChave) não deixa a chave velha em texto aberto
+  await page.evaluate(() => Leitura.ia.guardarChave('anthropic', 'sk-ant-nova-1234567890abcdefgh'));
+  const cofreNovaIA14 = await estadoCofre(page), abertoNovaIA14 = await guardadoAberto(page);
+  check(cofreNovaIA14.aberta === null && cofreNovaIA14.nomes === 'ia:anthropic,ia:gemini' && !abertoNovaIA14.includes('sk-ant-antiga') && !abertoNovaIA14.includes('sk-ant-nova'),
+    'guardar uma chave nova tira a cópia velha em texto aberto daquele provedor: a nova fica só no cofre');
+  // o cofre mudou por fora (outro app SolverONE, outra aba): o quadro de Ajustes acompanha, sem apagar o que a
+  // pessoa está digitando no campo da chave
+  await page.evaluate(() => SolverCofre.apagar('ia:gemini'));
+  const acompanhouIA14 = await semChaveIA14('gemini').then(() => true, () => false);
+  if (acompanhouIA14) await page.fill('.ia-prov[data-prov="gemini"] .ia-chave', 'AIzaDIGITANDO');
+  await page.evaluate(() => SolverCofre.gravar('ia:groq', 'chave-de-outro-app-1234567890'));
+  await page.waitForTimeout(300);
+  const digitadoIA14 = acompanhouIA14 ? await page.inputValue('.ia-prov[data-prov="gemini"] .ia-chave') : '';
+  check(acompanhouIA14 && digitadoIA14 === 'AIzaDIGITANDO', `o quadro de Ajustes acompanha o cofre mudado por fora (${acompanhouIA14 ? 'acompanhou' : 'ficou parado'}) e não apaga o que a pessoa está digitando ("${digitadoIA14}")`);
+  // falha do cofre que não é PIN (navegador sem espaço): a mensagem não manda digitar o PIN
+  const falhaCofreIA14 = await page.evaluate(async () => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) { if (k === 'dgo:global:cofre') throw new DOMException('sem espaço', 'QuotaExceededError'); return original.call(this, k, v); };
+    try { await Leitura.ia.guardarChave('gemini', 'AIzaNOVA1234567890abcdefghijkl'); return 'guardou'; }
+    catch (e) { return Leitura.ia.explicar(e); }
+    finally { Storage.prototype.setItem = original; }
+  });
+  check(/Não deu para/.test(falhaCofreIA14) && !/trancado|PIN/.test(falhaCofreIA14), `quando o cofre falha por outro motivo (navegador sem espaço), o aviso não manda digitar o PIN: "${falhaCofreIA14.slice(0, 90)}"`);
+  // deixa o navegador sem cofre e sem chave para os testes seguintes
+  await page.evaluate(async () => { await SolverCofre.apagarCofre(); localStorage.removeItem('dgo:global:chaves-ia'); localStorage.removeItem('dgo:global:ia-modelos'); });
   await page.close();
 
   // 16. Cartão de crédito pela câmera (leitores/cartao-plastico.js), com números de teste públicos das
@@ -1206,7 +1388,7 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   page = await open();
   const logsCartao = [];
   page.on('console', m => logsCartao.push(m.text()));
-  const lidoVisa = await page.evaluate(async b64 => { const r = await fetch('data:image/png;base64,' + b64); return Leitura.lerCartao(await r.blob()); }, fs.readFileSync(cartaoVisa).toString('base64'));
+  const lidoVisa = await page.evaluate(async b64 => Leitura.lerCartao(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'image/png' })), fs.readFileSync(cartaoVisa).toString('base64'));
   check(lidoVisa && lidoVisa.final === '1111' && lidoVisa.bandeira === 'Visa' && lidoVisa.nome === 'FULANO DE TAL' && lidoVisa.validade === '08/29' && lidoVisa.conferido === true
     && Object.keys(lidoVisa).sort().join(',') === 'bandeira,conferido,emissor,final,nome,validade,virtual' && lidoVisa.virtual === null && !temNumero(JSON.stringify(lidoVisa)),
     `cartão Visa de teste: só final, bandeira, nome, validade, emissor, conferido e virtual (${JSON.stringify(lidoVisa)})`);
@@ -1224,7 +1406,7 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   check(/•••• 4444 ✓/.test(telaCartao) && /Mastercard/.test(telaCartao) && /MARIA EXEMPLO SILVA/.test(telaCartao) && /11\/30/.test(telaCartao) && !temNumero(telaCartao)
     && !temNumero(guardadoCartao.tudo) && guardadoCartao.trabalho === null && !logsCartao.some(temNumero),
     `cartão escuro de cabeça para baixo pela tela: "${telaCartao}"; nada guardado no aparelho (trabalho: ${guardadoCartao.trabalho ? 'sim' : 'não'}) e nada no console`);
-  const lerArquivoCartao = f => page.evaluate(async b64 => { const r = await fetch('data:image/png;base64,' + b64); return Leitura.lerCartao(await r.blob()); }, fs.readFileSync(f).toString('base64'));
+  const lerArquivoCartao = f => page.evaluate(async b64 => Leitura.lerCartao(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'image/png' })), fs.readFileSync(f).toString('base64'));
   const lidoEsc = await lerArquivoCartao(printEscondido), lidoLista = await lerArquivoCartao(printLista);
   check(lidoEsc && lidoEsc.final === null && lidoEsc.conferido === false && lidoEsc.virtual === 'temporario' && lidoEsc.validade === '11/30' && lidoEsc.nome === 'MARIA EXEMPLO SILVA'
     && lidoLista && lidoLista.final === '7013' && lidoLista.conferido === true && lidoLista.bandeira === 'Elo' && lidoLista.virtual === 'virtual' && lidoLista.validade === '03/28'
@@ -1248,7 +1430,7 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   // 17. Vários canhotos numa foto (leitura/varios.js): um item por canhoto, no contrato do ARQUITETURA.md
   page = await open();
   const varios = await page.evaluate(async b64 => {
-    const blob = await (await fetch('data:image/png;base64,' + b64)).blob();
+    const blob = new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'image/png' });
     return Leitura.lerVarios(new File([blob], 'mesa.png', { type: 'image/png' }));
   }, fs.readFileSync(mesaCanhotos).toString('base64'));
   const chavesContrato = 'arquivo,aut,bandeira,cnpj,confianca,data,doc,documento,final,hora,loja,mesmaCompra,nsu,opcoes,papel,parcelas,tipo,valor';
@@ -1535,6 +1717,83 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   await page.close();
   check(codigos.tentativas === 4 && codigos.lidos.join() === 'ITF',
     `código que só sai na quarta tentativa, num aparelho lento: ${codigos.tentativas} tentativas feitas, lido ${JSON.stringify(codigos.lidos)} (são 4 tentativas e o código ITF)`);
+
+  // 22. diretriz da plataforma: arquivos mestres, tela sem script dentro, cabeçalho de segurança e manifesto
+  const soma = f => crypto.createHash('sha256').update(fs.readFileSync(path.join(REPO, f))).digest('hex');
+  // cópias dos mestres do rootify-one: quem atualizar a cópia troca aqui a versão e a soma (nunca editar a cópia)
+  const MESTRES = {
+    'janela.js': ['1.0.2', '7f38e4d94b24c4e771a0bf52add9fa1767ba0329ab0259c5155b5bf096627ef5'],
+    'cofre.js': ['1.6.1', '97ec41aee7e0bdb18bd122e4f5621a836d519979f295bceac2ddff85a5a96a2c'],
+    'testes/arquitetura.js': ['1.8.0', '7d73b063b9336b99a3f2990c7e290c7cd61190f797532d9e12db407e27a4a912']
+  };
+  for (const [f, [versao, igual]] of Object.entries(MESTRES)) check(existe(f) && soma(f) === igual, `${f} é a cópia sem mexer do mestre da plataforma (versão ${versao})`);
+  const scripts = [...html.matchAll(/<script\b([^>]*)>/g)].map(m => (m[1].match(/\bsrc="([^"]+)"/) || [])[1] || null);
+  check(scripts.length > 0 && scripts.every(Boolean) && !/<[^>]+\son[a-z]+\s*=\s*["'][^>]*>/i.test(html.replace(/<style[\s\S]*?<\/style>/g, '')),
+    `a tela não tem script escrito dentro dela nem ação escrita em botão: tudo em arquivo próprio (${scripts.filter(x => !x).length} script(s) dentro da tela)`);
+  check(scripts.filter(Boolean).every(f => sw.includes(`'./${f}'`)) && scripts.indexOf('janela.js') !== -1 && scripts.indexOf('janela.js') < scripts.indexOf('cofre.js') && scripts.indexOf('cofre.js') < scripts.indexOf('leitura.js'),
+    'janela.js e cofre.js carregam antes do motor, e todo arquivo que a tela carrega está na lista do sw.js');
+  const csp = (html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
+  const regra = n => ((csp.split(';').map(x => x.trim()).find(x => x.startsWith(n + ' ')) || '').slice(n.length).trim().split(/\s+/).filter(Boolean));
+  check(regra('default-src').join() === "'self'" && regra('script-src').includes("'self'") && !regra('script-src').some(x => x === "'unsafe-inline'" || x === "'unsafe-eval'" || /^https?:|^\*$|^data:|^blob:/.test(x)) && regra('object-src').join() === "'none'" && regra('base-uri').join() === "'self'",
+    `cabeçalho de segurança: só roda script do próprio app (script-src: ${regra('script-src').join(' ') || 'não há'})`);
+  const servicos = regra('connect-src').filter(x => x !== "'self'").sort().join(' ');
+  check(servicos === 'https://api.anthropic.com https://brasilapi.com.br https://generativelanguage.googleapis.com https://minhareceita.org', `o app só pode falar com os quatro serviços de fora declarados (${servicos || 'sem lista'})`);
+  page = await open();
+  const antesInvasao = violacoes.length;
+  const invasao = await page.evaluate(async () => {
+    const s = document.createElement('script'); s.textContent = 'window.__invadiu1 = 1'; document.body.appendChild(s);
+    const d = document.createElement('div'); d.innerHTML = '<img src="nao-existe.png" onerror="window.__invadiu2 = 1">'; document.body.appendChild(d);
+    let saiu = 'saiu';
+    try { await fetch('https://endereco-de-fora.example/levar?x=1', { mode: 'no-cors' }); } catch (e) { saiu = 'barrado'; }
+    await new Promise(ok => setTimeout(ok, 1000));
+    d.remove();
+    return { script: window.__invadiu1 || 0, botao: window.__invadiu2 || 0, saiu, cofre: !!(window.SolverCofre && window.SolverCofre.__carregado), janela: !!(window.SolverJanela && window.SolverJanela.__carregado) };
+  });
+  await page.close();
+  const propositais = violacoes.splice(antesInvasao);
+  check(invasao.script === 0 && invasao.botao === 0 && invasao.saiu === 'barrado' && propositais.length >= 3 && !external.has('https://endereco-de-fora.example/levar'),
+    `script injetado na página não roda e pedido para outro endereço não sai (${JSON.stringify(invasao)}; recusas: ${propositais.join(' | ') || 'nenhuma'})`);
+  external.delete('https://endereco-de-fora.example/levar');
+  check(invasao.cofre && invasao.janela, 'a tela carrega a janela comum e o cofre comum da plataforma');
+  check(violacoes.length === 0, 'nenhuma recusa do cabeçalho de segurança no uso normal do app' + (violacoes.length ? ': ' + [...new Set(violacoes)].join(' | ') : ''));
+  // navegador mais antigo, que não conhece a permissão de WebAssembly do cabeçalho ('wasm-unsafe-eval') e por isso
+  // a ignora: o leitor de fotos tem de funcionar assim mesmo (ele roda num arquivo próprio do app, fora da regra da
+  // página), em vez de ficar parado sem aviso. O teste serve a mesma tela sem essa permissão.
+  const antigo = await browser.newContext({ serviceWorkers: 'block' });
+  await antigo.route(() => true, async route => {
+    const url = route.request().url();
+    if (!url.startsWith(base)) { external.add(url.split('?')[0]); return route.abort(); }
+    if (!/\/index\.html$/.test(url.split('?')[0])) return route.continue();
+    const resposta = await route.fetch();
+    return route.fulfill({ response: resposta, body: (await resposta.text()).replace("script-src 'self' 'wasm-unsafe-eval'", "script-src 'self'") });
+  });
+  const recusasAntigo = [];
+  await antigo.exposeBinding('__violou', (fonte, v) => { recusasAntigo.push(v); });
+  await antigo.addInitScript(() => document.addEventListener('securitypolicyviolation', e => { try { window.__violou(`${e.violatedDirective} ${e.blockedURI || ''}`.trim()); } catch (err) { /* segue */ } }));
+  const pgAntigo = await antigo.newPage();
+  pgAntigo.on('pageerror', e => logs.push('pageerror: ' + e.message));
+  await pgAntigo.goto(base + 'index.html');
+  const semPermissao = await pgAntigo.$eval('meta[http-equiv="Content-Security-Policy"]', m => !m.content.includes('wasm-unsafe-eval'));
+  await pgAntigo.setInputFiles('#fileInputGallery', [viaAviso]);
+  await pgAntigo.waitForSelector('#docTypeDialog[open]', { timeout: 60000 });
+  await pgAntigo.click('#docTypeDialog button[data-tipo="cartao"]');
+  pgAntigo.waitForSelector('#papersDialog[open]', { timeout: 120000 }).then(() => pgAntigo.click('#btnPapersOne')).catch(() => {});
+  const leuAntigo = await pgAntigo.waitForFunction(() => document.getElementById('fieldsEditorCard').style.display === 'flex', null, { timeout: 120000 }).then(() => true, () => false);
+  const valorAntigo = leuAntigo ? (await fieldsOf(pgAntigo)).Valor : '(a leitura não terminou em 2 minutos)';
+  // O segundo leitor (neural, 0.9.13) monta o WebAssembly na própria página: nesse navegador ele é recusado (a recusa
+  // "wasm-eval"), fica de fora e a leitura segue só com o primeiro leitor. Qualquer outra recusa é defeito.
+  const outrasRecusas = recusasAntigo.filter(v => !/^script-src(-elem)? wasm-eval$/.test(v));
+  check(semPermissao && valorAntigo === 'R$ 60,00' && outrasRecusas.length === 0, `em navegador que não aceita a permissão de WebAssembly do cabeçalho, a foto é lida assim mesmo, só com o primeiro leitor: Valor=${valorAntigo}${semPermissao ? '' : ' (o teste não tirou a permissão)'}`
+    + (outrasRecusas.length ? '; recusas: ' + [...new Set(outrasRecusas)].join(' | ') : ''));
+  await antigo.close();
+  const conferir = (...a) => existe('testes/arquitetura.js') ? require('child_process').spawnSync(process.execPath, [path.join(REPO, 'testes/arquitetura.js'), ...a], { encoding: 'utf8' }) : { status: -1, stdout: '', stderr: '' };
+  const conf1 = conferir(), conf2 = conferir('--codigo-estrito');
+  let manifesto = {};
+  try { manifesto = JSON.parse(fs.readFileSync(path.join(REPO, 'arquitetura.json'), 'utf8')); } catch (e) { /* ainda não há */ }
+  check(conf1.status === 0 && conf2.status === 0, `arquitetura.json passa no conferidor da plataforma e o código bate com ele (saídas ${conf1.status} e ${conf2.status})`
+    + (conf1.status || conf2.status ? ': ' + ((conf2.stdout || '') + (conf2.stderr || '')).split('\n').filter(l => l.trim()).slice(-6).join(' | ').slice(0, 600) : ''));
+  check(manifesto.versao === vApp && Object.entries(MESTRES).every(([f, [versao]]) => ((manifesto.arquivos_mestre || []).find(m => m.arquivo === f) || {}).versao === versao),
+    `o manifesto diz a versão do app (${manifesto.versao}) e as versões das cópias dos mestres`);
 
   check(external.size === 0, 'nenhum pedido para fora do app' + (external.size ? ': ' + [...external].join(', ') : ''));
   check(logs.length === 0, 'nenhum erro de página' + (logs.length ? ': ' + logs.join(' | ') : ''));

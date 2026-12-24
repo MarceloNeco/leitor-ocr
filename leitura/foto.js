@@ -14,6 +14,10 @@
   // longer depends on jsDelivr. Absolute URLs are required because the
   // engine runs inside a blob worker, where relative paths do not resolve.
   const OCR_BASE = L.url('tesseract/');
+  // workerBlobURL: false = o leitor roda direto do arquivo do app (tesseract/worker.min.js), não de uma cópia em
+  // memória. Assim ele não fica preso à regra de WebAssembly do cabeçalho de segurança da página: num navegador
+  // que não conhece essa permissão ('wasm-unsafe-eval'), a cópia em memória travava sem aviso.
+  const OCR_WORKER = { workerPath: OCR_BASE + 'worker.min.js', corePath: OCR_BASE, langPath: OCR_BASE, workerBlobURL: false };
 
   // Dynamic loader for Tesseract.js if not already present
   async function loadTesseractLibrary() {
@@ -972,9 +976,7 @@
     const T = await loadTesseractLibrary();
     o.aviso('Lendo caracteres...');
     const worker = await T.createWorker('por', 1, {
-      workerPath: OCR_BASE + 'worker.min.js',
-      corePath: OCR_BASE,
-      langPath: OCR_BASE,
+      ...OCR_WORKER,
       logger: m => { if (m.status === 'recognizing text') o.progresso(Math.round((m.progress || 0) * 100)); }
     });
     const list = [];
@@ -999,7 +1001,7 @@
   // One quick reading, only to guess the type (Leitura.espiar)
   async function espiar(img) {
     const T = await loadTesseractLibrary();
-    const worker = await T.createWorker('por', 1, { workerPath: OCR_BASE + 'worker.min.js', corePath: OCR_BASE, langPath: OCR_BASE });
+    const worker = await T.createWorker('por', 1, OCR_WORKER);
     try {
       const res = await worker.recognize(buildOcrCanvas(img, -anguloLinhas(cropPaper(img)).a, false, 800));
       return detectDocType([{ text: res.data.text || '' }]);

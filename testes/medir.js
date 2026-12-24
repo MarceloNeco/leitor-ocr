@@ -61,12 +61,12 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascr
   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json',
   '.pfb': 'application/octet-stream', '.ttf': 'font/ttf', '.pdf': 'application/pdf' };
 
-// sw.js guarda uma cópia do app no celular; a versão dele tem que ser a do index.html
+// sw.js guarda uma cópia do app no celular; a versão dele tem que ser a do app.js
 function checkVersions() {
-  const html = fs.readFileSync(path.join(REPO, 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(REPO, 'app.js'), 'utf8');
   const sw = fs.readFileSync(path.join(REPO, 'sw.js'), 'utf8');
   const a = (html.match(/APP_VERSION = '([^']+)'/) || [])[1], b = (sw.match(/VERSAO = '([^']+)'/) || [])[1];
-  if (a !== b) console.log(`ATENÇÃO: index.html diz v${a} e sw.js diz v${b}; os dois precisam ser iguais, senão o celular fica com a versão antiga.`);
+  if (a !== b) console.log(`ATENÇÃO: app.js diz v${a} e sw.js diz v${b}; os dois precisam ser iguais, senão o celular fica com a versão antiga.`);
 }
 
 function serveRepo() {
