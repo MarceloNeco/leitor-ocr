@@ -111,7 +111,8 @@
 //    foto de um canhoto de lado junto de uma área clara sem texto (a primeira leitura
 //    pega a área clara, e a posição certa é a última das quatro), a procura da posição
 //    não desiste antes de tentar as quatro: o canhoto é lido na mesma posição que na
-//    velocidade normal.
+//    velocidade normal. E as leituras de conferência não olham o relógio: o aparelho
+//    lento faz as mesmas do rápido (a em preto e branco entre elas) e chega ao mesmo valor.
 // Também avisa se a versão do sw.js não bate com a do index.html.
 
 const fs = require('fs');
@@ -1378,8 +1379,9 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   // 21. Aparelho lento: o relógio do app anda 13 segundos a cada leitura do OCR (o limite da procura da posição é de 12).
   // A mesma foto é lida antes na velocidade normal: se ela deixar de ser lida, o defeito é da foto de mentira, não do limite
   const posicoes = pg => pg.evaluate(() => papers[0].readings.map(r => ((Math.round(r.rot) % 360) + 360) % 360));
+  const feitas = pg => pg.evaluate(() => papers[0].readings.map(r => [((Math.round(r.rot) % 360) + 360) % 360, r.bin, r.size].join('/')));
   page = await open();
-  const normal = await send(page, [canhotoEClarao], 'auto'), posNormal = await posicoes(page);
+  const normal = await send(page, [canhotoEClarao], 'auto'), posNormal = await posicoes(page), feitasNormal = await feitas(page);
   await page.close();
   page = await open();
   await page.evaluate(async () => {
@@ -1393,12 +1395,16 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
       return w;
     };
   });
-  const lento = await send(page, [canhotoEClarao], 'auto'), posLento = await posicoes(page);
+  const lento = await send(page, [canhotoEClarao], 'auto'), posLento = await posicoes(page), feitasLento = await feitas(page);
   await page.close();
   check(normal.values[0] === 'R$ 16,00' && normal.fields[0].Hora === '14:07' && posNormal[0] === 270,
     `canhoto de lado junto de uma área clara, velocidade normal: Valor=${normal.values[0] || '-'}, Hora=${normal.fields[0].Hora || '-'}, posições das leituras ${JSON.stringify(posNormal)} (a certa, 270, é a quarta que a procura tenta)`);
   check(lento.fields[0].Hora === '14:07' && posLento[0] === 270 && ['R$ 16,00', ''].includes(lento.values[0]),
     `o mesmo canhoto num aparelho lento: a procura chega à quarta posição (posições das leituras ${JSON.stringify(posLento)}, Hora=${lento.fields[0].Hora || '-'}); Valor=${lento.values[0] || '-'} (certo ou vazio, nunca outro)`);
+  // As leituras de conferência não olham o relógio: o aparelho lento faz as mesmas do rápido (posição, tipo e tamanho),
+  // a em preto e branco entre elas, e chega ao mesmo valor. O limite de 20 segundos cortava essas leituras
+  check(JSON.stringify(feitasLento) === JSON.stringify(feitasNormal) && feitasLento.some(l => l.split('/')[1] === 'true') && lento.values[0] === normal.values[0],
+    `aparelho lento faz as mesmas leituras do rápido, com a em preto e branco: ${JSON.stringify(feitasLento)} e ${JSON.stringify(feitasNormal)}; Valor=${lento.values[0] || '-'} e ${normal.values[0] || '-'}`);
 
   check(external.size === 0, 'nenhum pedido para fora do app' + (external.size ? ': ' + [...external].join(', ') : ''));
   check(logs.length === 0, 'nenhum erro de página' + (logs.length ? ': ' + logs.join(' | ') : ''));
