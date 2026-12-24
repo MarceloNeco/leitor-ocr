@@ -110,7 +110,7 @@
         const so = text.replace(/[^A-ZÀ-Ú]/g, '');
         if (!ESTAB_LEGAL.test(text) && enderecos.some(e => e !== so && so.length >= 6 && e.includes(so))) return;   // the neighborhood
         // "SA", "ME", "CIA" e "EPP" soltos numa linha que o motor leu sem confiança são ruído, não o tipo da
-        // empresa: a linha embaralhada "SA EB A)" ganhava da loja lida inteira mais abaixo
+        // empresa: a linha embaralhada "SA OB U)" ganhava da loja lida inteira mais abaixo
         const tipoEmpresa = l.conf >= 40 ? text : text.replace(/\b(?:S\.?\/?A\.?|CIA|ME|EPP)(?=\s|$)/g, ' ');
         if (ESTAB_CLUE.test(tipoEmpresa)) score += 2;
         const legal = ESTAB_LEGAL.test(tipoEmpresa);
@@ -204,7 +204,7 @@
   }
 
   // A data com o mês em três letras ("15/JAN/2026", canhoto de algumas maquininhas) vira "15/01/2026". Vale com
-  // uma letra trocada pela leitura ("2UT"), se só um mês serve ("JU?" não: junho ou julho). Só com barra ou
+  // uma letra trocada pela leitura ("0UT"), se só um mês serve ("JU?" não: junho ou julho). Só com barra ou
   // traço: com pontos é pedaço de CNPJ ou de número de lei
   const MESES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
   function mesEmNumero(texto) {
