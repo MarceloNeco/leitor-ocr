@@ -628,7 +628,7 @@
 
   // Two symbols that look the same cannot be two different digits: the
   // thermal print fills the "0" and the engine reads "8" for one of them
-  // (34,08 for 34,00), with full confidence. Compares the ink of each pair
+  // (52,08 for 52,00), with full confidence. Compares the ink of each pair
   // of digits the engine found in the crop; false when a pair looks alike
   // (85% or more) but was read as different digits.
   function digitosCoerentes(crop, symbols) {
@@ -658,7 +658,7 @@
 
   // The amount in big letters. The regular readings skip the double-height
   // digits of card slips ("R$36,00") and restaurant bills, or get one digit
-  // wrong (23,09 for 23,00): here each band of tall marks is cut out on its
+  // wrong (47,09 for 47,00): here each band of tall marks is cut out on its
   // own, cleaned of the lines around it, enlarged and read as a single line
   // at four sizes (the "R$" comes out as "6" at one size and right at the
   // others, so the sizes vote). A band without a digit at the first size is
@@ -711,7 +711,7 @@
     const r = readings.filter(x => x.frame && x.words).sort((a, b) => goodWords(b) - goodWords(a))[0];
     if (!r) return [];
     const f = r.frame, ws = r.words.filter(w => w.bbox && w.text);
-    // palavra com cara de data ("20/11/26", "28/1") ou de hora ("16:10:48", "20H58"); o CNPJ ("000/0001") não entra
+    // palavra com cara de data ("15/10/26", "9/3") ou de hora ("14:07:32", "18H45"); o CNPJ ("000/0001") não entra
     const alvos = ws.filter(w => /\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}|(?:^|\D)\d{1,2}\/\d{1,2}(?:\D|$)|\d{1,2}[:hH]\d{2}/.test(w.text));
     const vistos = [], textos = [];
     await worker.setParameters({ tessedit_pageseg_mode: '7' });   // one line of text
@@ -915,8 +915,8 @@
         break;
       }
       // valor fechado: só para depois de uma leitura em preto e branco. Duas leituras da mesma imagem
-      // em tamanhos diferentes erram juntas (o "0" de miolo cheio lido "8": 34,08 num canhoto de
-      // 34,00); a em preto e branco, quando lê outro dígito, deixa o valor em dúvida (decidirValor)
+      // em tamanhos diferentes erram juntas (o "0" de miolo cheio lido "8": 52,08 num canhoto de
+      // 52,00); a em preto e branco, quando lê outro dígito, deixa o valor em dúvida (decidirValor)
       if (wantsValue && decidirValor(readings, tipo, grandes).valor !== null
         && (readings.some(r => r.bin === true) || !passes.slice(next).some(p => p[1] === true))) break;
       while (next < passes.length && done(passes[next])) next++;   // a de contraste forte pode já ter sido feita

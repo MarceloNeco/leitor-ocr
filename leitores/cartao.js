@@ -53,7 +53,7 @@ Leitura.registrarLeitor({
     if (nsuMatch) fieldsMap['NSU/DOC'] = nsuMatch[1];
 
     // 9. Autorização: the number after AUT, AUTH or AUTORIZACAO (never "AUTO POSTO")
-    // ...or letters and digits after a colon ("AUTO:CF2RPQ", "AUT:SHG4DV", "AUT P: RJ4Z0S"), with at least one
+    // ...or letters and digits after a colon ("AUTO:AB12CD", "AUT:K7M2PX", "AUT P: N3H8ZL"), with at least one
     // digit; this one first: a slip lying on a cupom (same purchase) also has the cupom's 15-digit
     // "Protocolo de autorização", which is not the slip's authorization
     const alfa = textUpper.match(/\bAUT(?:O|H|ORIZA[CÇ][AÃ]O)?(?:\s?P)?\s*[:=]\s*([A-Z0-9]{6})\b/);

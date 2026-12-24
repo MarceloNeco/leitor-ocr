@@ -49,7 +49,7 @@
   // A conta do próprio cupom: "Valor dos Produtos" mais o acréscimo (despesas
   // acessórias, taxa de serviço) menos o desconto tem que dar um valor pago
   // lido em alguma leitura (na linha "a pagar", "valor pago" ou na forma de
-  // pagamento). Uma leitura que troca um dígito do total (401,58 por 401,59
+  // pagamento). Uma leitura que troca um dígito do total (603,28 por 603,29
   // numa impressão apagada) não fecha a conta; a certa fecha.
   const PRODUTOS = /VALOR\s?DOS\s?PRODUTOS|TOTAL\s?DOS\s?PRODUTOS/i;
   const ACRESCIMO = /ACR[EÉ]SCIMO|D\.?\s?ACESS[OÓ]RIAS|DESPESAS ACESS|OUTRAS DESPESAS|TAXA DE SERVI[CÇ]O|SERVI[CÇ]O \(?\d/i;
@@ -90,7 +90,7 @@
     return null;
   }
   // Outra leitura traz, numa linha de total ou de pagamento, um valor que só
-  // difere num dígito ("A PAGAR 106,27" duas vezes e "MASTER CREDITO 106,22"):
+  // difere num dígito ("A PAGAR 108,47" duas vezes e "MASTER CREDITO 108,42"):
   // é o 2/7 do OCR, não dois valores; o app fica em dúvida (texto.js, decidirValor)
   function rivalDe(readings, c) {
     const x = String(c);
@@ -254,7 +254,7 @@
     vitais: ['Valor'],
     dataDaCompra: true,   // a data é a da compra: nunca futura, quase sempre recente (anoDaCompra, em leitura/texto.js)
     sinais: /NFC-?E|NOTA FISCAL|CUPOM FISCAL|DANFE|CONSUMIDOR|CHAVE DE ACESSO|PROTOCOLO DE AUTORIZA|TRIBUT|\bSAT\b|ITENS|UN\s?X|VL\.?\s?ITEM|EMISS[AÃ]O|QTDE?\b/g,
-    // "VALOR à PAGAR": a foto troca o A; a forma de pagamento (CARTAO DE CREDITO 150,45; CRÉDITO À VISTA R$ 53,29 num canhoto lido como cupom) também carrega o valor pago
+    // "VALOR à PAGAR": a foto troca o A; a forma de pagamento (CARTAO DE CREDITO 140,35; CRÉDITO À VISTA R$ 48,19 num canhoto lido como cupom) também carrega o valor pago
     palavras: /VALOR\s?\S{0,2}\s?PAGAR|VALOR PAGO|TOTAL A PAGAR|VALOR TOTAL|[TIF1]OTAL|A PAGAR|PAGO|VALOR|CR[EÉ]DITO|D[EÉ]BITO|CART[AÃ]O|\bPIX\b/,
     // a linha dos tributos também pelo número da lei (12.741) e por "Incid": no papel amassado a palavra "Trib" some
     ignorar: /TRIB|12\.?741|\d41\s?\/\s?2012|LEI FED|INCID|DESCON|PROMO[CÇ][AÃ]O|UN\s?X|VL\.?\s?ITEM|UNIT|ITE[MN]S|QTD|TROCO|DINHEIRO|SUB-?\s?TOTAL|ECONOMIZOU|\bTAX\b|CHANGE|CASH|ACESS[OÓ]RIO|PRODUTOS|SERVI[CÇ]O|\bTX\b|TAXA|\(\s?[+-]\s?\)/,

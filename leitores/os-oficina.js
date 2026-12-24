@@ -20,7 +20,7 @@
   'use strict';
   const up = s => String(s || '').toUpperCase();
 
-  // "R$ 1.200,00", "R$400.00", "R$26417" (separador perdido), "RS 50,00" → número
+  // "R$ 1.200,00", "R$300.00", "R$31250" (separador perdido), "RS 50,00" → número
   const DINHEIRO = /(?:R\s?[$S5§]|RS)\s?(\d{1,3}(?:[.,]\d{3})+[.,]\d{2}|\d{1,6}[.,]\d{2}|\d{3,7})(?!\d)/g;
   function numero(s) {
     const t = String(s || '').replace(/\s/g, '');
@@ -31,7 +31,7 @@
     if (/^\d{3,7}$/.test(t)) return parseInt(t, 10) / 100;
     return null;
   }
-  // "6.500", "6500", "6.500,00" (o valor fechado, escrito em reais inteiros ou com centavos)
+  // "2.200", "2200", "2.200,00" (o valor fechado, escrito em reais inteiros ou com centavos)
   const reais = s => /^\d{1,3}(?:\.\d{3})+$/.test(s) ? parseInt(s.replace(/\./g, ''), 10) : /^\d{1,6}$/.test(s) ? parseInt(s, 10) : numero(s);
   const dinheiros = linha => [...up(linha).matchAll(DINHEIRO)].map(m => numero(m[1])).filter(v => v !== null);
   const soma = lista => Math.round(lista.reduce((t, v) => t + (v || 0), 0) * 100) / 100;
@@ -159,11 +159,11 @@
       if (p !== null && r.totais.pecas === undefined) r.totais.pecas = p;
       if (t !== null && r.totais.tabela === undefined) r.totais.tabela = t;
     });
-    // o rodapé que vale: "VALOR FECHADO PARA ESTE ORÇAMENTO EM 6.500 EM 5X SEM JUROS"
+    // o rodapé que vale: "VALOR FECHADO PARA ESTE ORÇAMENTO EM 2.200 EM 4X SEM JUROS"
     // ("EM:6:500 EM SX" quando a foto troca o ponto por dois-pontos e o 5 por S)
     const fe = acha(/VALOR\s*FECHADO[^\n]*?(?:R\s?\$\s?)?(\d{1,3}(?:[.:]\d{3})+(?:,\d{2})?|\d{3,6}(?:,\d{2})?)(.*)$/);
     if (fe) { const v = reais(fe[1].replace(/:/g, '.')); const px = fe[2].match(/EM\s*([0-9S]{1,2})\s?X/) || fe[2].match(/([0-9S]{1,2})\s?X\s*(?:SEM|S\/|COM)\s*JUROS/); if (v) r.fechado = { valor: v, parcelas: px ? parseInt(px[1].replace(/S/g, '5'), 10) : null }; }
-    // o comprovante do cartão grampeado na mesma foto: "CRÉDITO R$ 6.500,00", "5X SEM JUROS DE R$ 1.300,00"
+    // o comprovante do cartão grampeado na mesma foto: "CRÉDITO R$ 2.200,00", "4X SEM JUROS DE R$ 550,00"
     const iComp = linhas.findIndex(l => /^\W*(?:CR[EÉ]DITO|D[EÉ]BITO)\b/.test(l) && dinheiros(l).length);
     if (iComp >= 0) {
       const v = dinheiros(linhas[iComp])[0];

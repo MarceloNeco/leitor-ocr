@@ -229,11 +229,11 @@
   // The amount of the paper: what two regular readings agree on
   // (agreedValue) and what the band of big digits says, put together. When
   // the regular readings read nothing, the band is the amount if read the
-  // same at three sizes or more (two sizes agreeing read 198,18 on a slip
-  // of 190,10). When the two disagree (23,09 in the regular readings, 23,00
+  // same at three sizes or more (two sizes agreeing read 178,18 on a slip
+  // of 170,10). When the two disagree (47,09 in the regular readings, 47,00
   // in the band), nothing is decided and both are offered: empty beats
   // wrong. Returns { valor, fonte ('leituras' | 'grande' | null) }.
-  // Two amounts that differ in a single digit (106,22 and 106,27): the
+  // Two amounts that differ in a single digit (108,42 and 108,47): the
   // engine's usual slip (2/7, 0/8, 3/8...), not two different amounts
   const umDigito = (a, b) => { const x = a.toFixed(2), y = b.toFixed(2); return x.length === y.length && [...x].filter((c, i) => c !== y[i]).length === 1; };
 
@@ -242,7 +242,7 @@
     const forte = valorGrande(grandes, 3), fraco = valorGrande(grandes, 2);
     if (regular !== null && fraco && fraco.valor !== regular) return { valor: null, fonte: null };
     // two readings agree, but another reading of the same paper has an amount
-    // one digit away (a cupom: "A PAGAR 106,27" twice, "MASTER CREDITO 106,22"):
+    // one digit away (a cupom: "A PAGAR 108,47" twice, "MASTER CREDITO 108,42"):
     // in doubt, offer both instead of filling the wrong one
     const rivais = regular === null || readings[0].exato ? []
       : [...new Set(readings.flatMap(r => parseDocument(r.text, tipo).candidatos.map(c => c.num)))].filter(n => umDigito(n, regular));
@@ -468,7 +468,7 @@
     const dateKeys = Object.keys(dates).sort((a, b) => dates[b] - dates[a]);
     if (dateKeys.length) fieldsMap['Data'] = dateKeys[0];
 
-    // 4. Hora: hh:mm ou 14H26, preferably on the same line as the date
+    // 4. Hora: hh:mm ou 13H25, preferably on the same line as the date
     const timeRe = /\b([01]?\d|2[0-3])[:Hh]([0-5]\d)\b/;
     const dateLine = fieldsMap['Data'] ? lines.find(l => l.includes(fieldsMap['Data'].slice(0, 5))) : null;
     const timeMatch = (dateLine && dateLine.match(timeRe)) || textUpper.match(timeRe);
@@ -567,11 +567,11 @@
         add(num, (m[1] ? 4 : 0) + (keyword ? 3 : 0));
       }
       if (fora) return;
-      // "R$35096" (vírgula perdida na leitura): só vale com palavra-chave
+      // "R$42086" (vírgula perdida na leitura): só vale com palavra-chave
       // na linha, e ainda precisa de outra leitura concordando
       if (!found && keyword) {
-        // "R$ 338 69": a vírgula lida como espaço; os centavos são os dois dígitos depois do espaço
-        // (antes a regra de baixo pegava só o "338" e dava 3,38, igual em três leituras)
+        // "R$ 276 49": a vírgula lida como espaço; os centavos são os dois dígitos depois do espaço
+        // (antes a regra de baixo pegava só o "276" e dava 2,76, igual em três leituras)
         const spaced = clean.match(/R\$\s?(\d{1,5})\s(\d{2})(?![\d.,])/);
         const glued = !spaced && clean.match(/R\$\s?(\d{3,7})(?![\d.,])(?!\s\d)/);
         if (spaced) add(parseFloat(spaced[1] + '.' + spaced[2]), 3);
