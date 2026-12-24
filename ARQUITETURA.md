@@ -323,6 +323,8 @@ Na 0.9.13 (pedido 43): um segundo leitor, neural, no aparelho (`leitura/neural.j
 
 Na 0.9.15 (pedido 45): em `readPaper` (`leitura/foto.js`), com o valor fechado, a última leitura de conferência (a de contraste forte, 'faixa') só é dispensada quando a leitura neural leu o mesmo valor como primeiro candidato (`neuralLeu`); sem leitura neural, fica como era. Duas leituras do Tesseract da mesma imagem erram juntas, e era a de contraste forte que deixava esses valores em dúvida (medido nas fotos reais: 2 valores errados na 0.9.13, nenhum na 0.9.15).
 
+Na 0.9.16: `leitura/neural.js` desiste de vez, na página, quando o navegador recusa o WebAssembly (antes tentava de novo a cada papel); as outras falhas continuam tentando no papel seguinte. Contrato de `Leitura.*` sem mudança.
+
 ## Ordem de serviço de oficina (0.9.7, pedido 37)
 
 Tipo `os_oficina` (família Casa, carro e academia; apps OmniLifeONE e MoneyTRIO), leitor `leitores/os-oficina.js`. A OS em foto ou PDF é lida uma vez e o `result` ganha duas partes, além dos campos da tela e dos `produtos` (serviços e peças, na tabela de produtos):

@@ -1811,6 +1811,17 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   const valorAntigo = leuAntigo ? (await fieldsOf(pgAntigo)).Valor : '(a leitura não terminou em 2 minutos)';
   // O segundo leitor (neural, 0.9.13) monta o WebAssembly na própria página: nesse navegador ele é recusado (a recusa
   // "wasm-eval"), fica de fora e a leitura segue só com o primeiro leitor. Qualquer outra recusa é defeito.
+  // e ele desiste de vez nesta página: mais dois papéis não tentam montar o leitor de novo (pendência 22)
+  const neuralDeNovo = leuAntigo ? await pgAntigo.evaluate(async () => {
+    let tentativas = 0;
+    const criar = window.ort.InferenceSession.create;
+    window.ort.InferenceSession.create = (...a) => { tentativas++; return criar.apply(window.ort.InferenceSession, a); };
+    const c = document.createElement('canvas'); c.width = 200; c.height = 60;
+    const lidas = [await Leitura.neural.ler(c), await Leitura.neural.ler(c)];
+    return { nulas: lidas.every(r => r === null), tentativas };
+  }) : null;
+  check(neuralDeNovo && neuralDeNovo.nulas && neuralDeNovo.tentativas === 0,
+    `o segundo leitor, recusado pelo navegador, desiste de vez: mais duas leituras sem tentar montá-lo de novo (${neuralDeNovo ? neuralDeNovo.tentativas : '?'} tentativas)`);
   const outrasRecusas = recusasAntigo.filter(v => !/^script-src(-elem)? wasm-eval$/.test(v));
   check(semPermissao && valorAntigo === 'R$ 60,00' && outrasRecusas.length === 0, `em navegador que não aceita a permissão de WebAssembly do cabeçalho, a foto é lida assim mesmo, só com o primeiro leitor: Valor=${valorAntigo}${semPermissao ? '' : ' (o teste não tirou a permissão)'}`
     + (outrasRecusas.length ? '; recusas: ' + [...new Set(outrasRecusas)].join(' | ') : ''));
