@@ -1397,25 +1397,28 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
     `foto de três canhotos: a linha da data de cada um é relida de perto (${JSON.stringify(relidas.map(l => l.length))} releituras; com a data pintada: ${JSON.stringify(['10/11/2026', '11/11/2026', '12/11/2026'].map((d, i) => (relidas[i] || []).filter(t => t.includes(d)).length))})`);
   await page.close();
 
-  // 21. Aparelho lento: o relógio do app anda 13 segundos a cada leitura do OCR (o limite da procura da posição é de 12).
+  // 21. Aparelho lento: o relógio do app anda 13 segundos a cada leitura do OCR (mais que os limites de tempo que a
+  // leitura tinha: 12 segundos na procura da posição e 20 nas leituras de conferência); com 0, só conta as leituras.
   // A mesma foto é lida antes na velocidade normal: se ela deixar de ser lida, o defeito é da foto de mentira, não do limite
+  const relogio = (pg, ms) => pg.evaluate(async ms => {
+    await Leitura.carregarScript('tesseract/tesseract.min.js');
+    let feitas = 0;
+    const agora = Date.now.bind(Date), cria = Tesseract.createWorker;
+    Date.now = () => agora() + feitas * ms;
+    Tesseract.createWorker = async (...a) => {
+      const w = await cria(...a), le = w.recognize.bind(w);
+      w.recognize = async (...b) => { const r = await le(...b); feitas++; return r; };
+      return w;
+    };
+    window.__ocr = () => feitas;
+  }, ms);
   const posicoes = pg => pg.evaluate(() => papers[0].readings.map(r => ((Math.round(r.rot) % 360) + 360) % 360));
   const feitas = pg => pg.evaluate(() => papers[0].readings.map(r => [((Math.round(r.rot) % 360) + 360) % 360, r.bin, r.size].join('/')));
   page = await open();
   const normal = await send(page, [canhotoEClarao], 'auto'), posNormal = await posicoes(page), feitasNormal = await feitas(page);
   await page.close();
   page = await open();
-  await page.evaluate(async () => {
-    await Leitura.carregarScript('tesseract/tesseract.min.js');
-    let feitas = 0;
-    const agora = Date.now.bind(Date), cria = Tesseract.createWorker;
-    Date.now = () => agora() + feitas * 13000;
-    Tesseract.createWorker = async (...a) => {
-      const w = await cria(...a), le = w.recognize.bind(w);
-      w.recognize = async (...b) => { const r = await le(...b); feitas++; return r; };
-      return w;
-    };
-  });
+  await relogio(page, 13000);
   const lento = await send(page, [canhotoEClarao], 'auto'), posLento = await posicoes(page), feitasLento = await feitas(page);
   await page.close();
   check(normal.values[0] === 'R$ 16,00' && normal.fields[0].Hora === '14:07' && posNormal[0] === 270,
@@ -1430,18 +1433,6 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   // A procura da posição também não olha o relógio. Um canhoto fotografado na diagonal (35 graus) só é lido na
   // quinta posição que a procura tenta (a inclinação medida; antes vêm as quatro retas): o aparelho lento parava na
   // quarta. Aqui o OCR é contado nas duas páginas (na primeira, com o relógio parado): tem de dar a mesma conta
-  const relogio = (pg, ms) => pg.evaluate(async ms => {
-    await Leitura.carregarScript('tesseract/tesseract.min.js');
-    let feitas = 0;
-    const agora = Date.now.bind(Date), cria = Tesseract.createWorker;
-    Date.now = () => agora() + feitas * ms;
-    Tesseract.createWorker = async (...a) => {
-      const w = await cria(...a), le = w.recognize.bind(w);
-      w.recognize = async (...b) => { const r = await le(...b); feitas++; return r; };
-      return w;
-    };
-    window.__ocr = () => feitas;
-  }, ms);
   page = await open();
   await relogio(page, 0);
   const diag = await send(page, [canhotoDiagonal], 'auto'), posDiag = await posicoes(page), feitasDiag = await feitas(page), ocrDiag = await page.evaluate(() => window.__ocr());
