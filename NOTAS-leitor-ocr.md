@@ -821,6 +821,8 @@ As regras de leitura não mudaram (item 43). Para provar, as 13 fotos reais (48 
 
 Tempo das 13 fotos: 848 → 875 segundos (as duas rodadas dividiram a máquina com outras tarefas; é variação, não custo).
 
+**Nas 7 fotos da outra conversa** (27 papéis com valor no gabarito; medição dela, 24/12/2026), 0.9.13 → 0.9.14: também nenhum papel mudou em nenhum campo. Valor certo 15 → 15; em dúvida com o valor certo entre as opções 4 → 4; em dúvida sem o certo ou vazio 8 → 8; errado 0 → 0. Para quem mede com roteiro próprio dentro da página: o cabeçalho de segurança barra `fetch('data:...')`; o arquivo da foto se monta com `atob` + `Blob` (o `testes/medir.js` não usa isso e não precisou mudar).
+
 `testes/offline.js`: **143 de 143** (eram 120). Teste 14 refeito para o cofre (a chave só sai do cofre, com PIN; "Agora não"; chave de versão antiga; apagar; cópia antiga em texto aberto, com aviso e botão; o quadro acompanha o cofre; falha que não é de PIN). Teste 22 novo (cópias dos mestres iguais byte a byte; tela sem script dentro; cabeçalho de segurança sem nenhuma recusa em toda a bateria, script injetado que não roda, pedido para fora que não sai; navegador que não conhece a permissão de WebAssembly; manifesto no contrato e igual ao código).
 
 ## Resultado da 0.9.15 (sem o neural confirmar, a leitura de contraste forte não é pulada; pedido 45, 24/12/2026)
