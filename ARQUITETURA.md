@@ -309,6 +309,8 @@ Na 0.9.9 (pedido 39), para os papéis de compra (leitores com `dataDaCompra`): `
 
 Na 0.9.10 (pedido 40): na procura da posição do papel (`readPaper`), o limite de 12 segundos só vale depois de tentadas as quatro primeiras posições (a de partida, a de cabeça para baixo e as duas de lado); num aparelho lento a procura parava antes de chegar à certa.
 
+Na 0.9.11 (pedido 41): `readPaper` não olha mais o relógio. As leituras de conferência são as da lista (`passes`) e a procura da posição tenta as posições da lista até uma ler bem; a mesma foto dá a mesma resposta em aparelho rápido e lento (o contrato de `Leitura.*` não mudou; em aparelho lento a leitura demora mais, porque deixa de parar no meio). Em `leitura/texto.js`, o "R$" mal lido não come mais o 5 de um valor colado nele ("R$58,40"); nos leitores de canhoto e de cupom, a linha "des... no cartão" é linha de desconto. Ainda por tempo: as tentativas de QR code e código de barras (`leitura/codigos.js`, `PENDENCIAS.md` 13).
+
 ## Ordem de serviço de oficina (0.9.7, pedido 37)
 
 Tipo `os_oficina` (família Casa, carro e academia; apps OmniLifeONE e MoneyTRIO), leitor `leitores/os-oficina.js`. A OS em foto ou PDF é lida uma vez e o `result` ganha duas partes, além dos campos da tela e dos `produtos` (serviços e peças, na tabela de produtos):
