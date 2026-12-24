@@ -120,7 +120,8 @@
 //    lento faz as mesmas do rápido (a em preto e branco entre elas) e chega ao mesmo valor.
 //    A procura da posição também não: um canhoto fotografado na diagonal, lido só na
 //    quinta posição tentada, sai igual nos dois (mesmo valor, mesmas leituras e a mesma
-//    conta de passadas do OCR).
+//    conta de passadas do OCR). E as tentativas de ler QR code e código de barras: o código
+//    que só sai na quarta tentativa é lido mesmo com cada tentativa levando 3 segundos.
 // Também avisa se a versão do sw.js não bate com a do index.html.
 
 const fs = require('fs');
@@ -1468,6 +1469,31 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
     `canhoto fotografado na diagonal, velocidade normal: Valor=${diag.values[0] || '-'}, Hora=${diag.fields[0].Hora || '-'}, leituras ${JSON.stringify(feitasDiag)}, ${ocrDiag} passadas do OCR`);
   check(diagLento.values[0] === diag.values[0] && diagLento.fields[0].Hora === diag.fields[0].Hora && JSON.stringify(feitasDiagLento) === JSON.stringify(feitasDiag) && ocrDiagLento === ocrDiag,
     `o mesmo canhoto num aparelho lento: mesmo valor, mesmas leituras e a mesma conta de passadas do OCR (Valor=${diagLento.values[0] || '-'}, Hora=${diagLento.fields[0].Hora || '-'}, leituras ${JSON.stringify(feitasDiagLento)}, ${ocrDiagLento} passadas)`);
+
+  // As tentativas de ler QR code e código de barras também não olham o relógio. Aparelho lento de mentira: cada
+  // tentativa leva 3 segundos no relógio do app, e o código só sai na quarta (os leitores de código são trocados
+  // por dublês, para a quarta tentativa ser sempre a que lê)
+  page = await open();
+  const codigos = await page.evaluate(async () => {
+    await Leitura.precisa('codigos');
+    await Leitura.carregarScript('libs/zxing.min.js');
+    await Leitura.carregarScript('libs/jsQR.js');
+    let tentativas = 0;
+    const agora = Date.now.bind(Date);
+    Date.now = () => agora() + tentativas * 3000;
+    ZXing.MultiFormatReader.prototype.decode = function () {
+      if (++tentativas < 4) throw new Error('nada nesta tentativa');
+      return { getBarcodeFormat: () => ZXing.BarcodeFormat.ITF, getText: () => '00000000000000000000000000000000000000000000' };
+    };
+    window.jsQR = () => { tentativas++; return null; };
+    const foto = document.createElement('canvas');
+    foto.width = 400; foto.height = 300;
+    const lidos = await Leitura.codigos.readCodes(foto);
+    return { tentativas, lidos: lidos.map(c => c.format) };
+  });
+  await page.close();
+  check(codigos.tentativas === 4 && codigos.lidos.join() === 'ITF',
+    `código que só sai na quarta tentativa, num aparelho lento: ${codigos.tentativas} tentativas feitas, lido ${JSON.stringify(codigos.lidos)} (são 4 tentativas e o código ITF)`);
 
   check(external.size === 0, 'nenhum pedido para fora do app' + (external.size ? ': ' + [...external].join(', ') : ''));
   check(logs.length === 0, 'nenhum erro de página' + (logs.length ? ': ' + logs.join(' | ') : ''));
