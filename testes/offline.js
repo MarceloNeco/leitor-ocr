@@ -1370,6 +1370,7 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
         rotulo: loja([['VIA CLIENTE', 80], ['OPERAÇÃO', 92], ['R$ 23,45', 90], ['CREDITO A VISTA', 90], ['CASA MODELO', 67]], [['OPERAÇÃO', 74], ['CASA MODELO', 60]]),
         vendedor: loja([['CUPOM FISCAL', 90], ['VENDEDOR: 123 FULANO DE TAL EXEMPLO', 87], ['VALOR TOTAL R$ 10,00', 90]]),
         duasLinhas: loja([['EXEMPLO COMERCIO E SERVICOS DE', 68], ['ALIMENTACAO LTDA', 94], ['RUA DAS FLORES, 100', 90]]),
+        semJuntar: loja([['XYZAL Í DOS', 62], ['SA ; CONE', 22]]),
         saBemLido: loja([['RUA DAS FLORES, 100', 90], ['MAGAZINE EXEMPLO SA', 80], ['OUTRA LINHA QUALQUER', 85]]),
         meBemLido: loja([['MARIA EXEMPLO ME', 75], ['RUA DAS FLORES, 100', 90]])
       },
@@ -1419,9 +1420,9 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
     `linha da data relida de perto: o ano que três releituras leram (${r20.certa}) vale mais que o ano passado de duas leituras do papel: "${r20.dePerto}"; duas releituras iguais preenchem a data que nenhuma leitura leu: "${r20.soDePerto}"; sem releitura, vale o que as leituras leram (${r20.semReler}); entre leituras do papel, o ano em que discordam é o mais recente: "${r20.anoMaisRecente}"`);
   check(r20.pertoNaoTroca === r20.certa && r20.desempata.join() === [r20.certa, r20.outra].join() && r20.umaSoDePerto === '' && r20.outraLinha === r20.certa,
     `a releitura de perto não troca o dia que uma leitura do papel leu: "${r20.pertoNaoTroca}" (é ${r20.certa}, três releituras leram ${r20.outra}); desempata duas leituras que discordam: ${JSON.stringify(r20.desempata)}; duas releituras diferentes, sozinhas, não preenchem a data: "${r20.umaSoDePerto}"; e a releitura confirma a data que a leitura viu em outra linha do papel: "${r20.outraLinha}"`);
-  check(r20.lojas.ruido === 'EXEMPLO MODAS' && r20.lojas.rotulo === 'CASA MODELO' && r20.lojas.vendedor === '' && r20.lojas.duasLinhas === 'EXEMPLO COMERCIO E SERVICOS DE ALIMENTACAO LTDA'
+  check(r20.lojas.ruido === 'EXEMPLO MODAS' && r20.lojas.rotulo === 'CASA MODELO' && r20.lojas.vendedor === '' && r20.lojas.duasLinhas === 'EXEMPLO COMERCIO E SERVICOS DE ALIMENTACAO LTDA' && r20.lojas.semJuntar !== 'XYZAL Í DOS SA ; CONE'
     && r20.lojas.saBemLido === 'MAGAZINE EXEMPLO SA' && r20.lojas.meBemLido === 'MARIA EXEMPLO ME',
-    `nome da loja: "SA" e "ME" de linha mal lida não ganham ("${r20.lojas.ruido}"), o rótulo "OPERAÇÃO" não é a loja ("${r20.lojas.rotulo}"), a linha do vendedor nunca é ("${r20.lojas.vendedor}"), a razão social em duas linhas sai inteira ("${r20.lojas.duasLinhas}"); e de linha bem lida "SA" e "ME" continuam valendo ("${r20.lojas.saBemLido}", "${r20.lojas.meBemLido}")`);
+    `nome da loja: "SA" e "ME" de linha mal lida não ganham ("${r20.lojas.ruido}"), o rótulo "OPERAÇÃO" não é a loja ("${r20.lojas.rotulo}"), a linha do vendedor nunca é ("${r20.lojas.vendedor}"), a razão social em duas linhas sai inteira ("${r20.lojas.duasLinhas}"), mas duas linhas não se juntam por um "SA" mal lido ("${r20.lojas.semJuntar}"); e de linha bem lida "SA" e "ME" continuam valendo ("${r20.lojas.saBemLido}", "${r20.lojas.meBemLido}")`);
   check(r20.mesLetras.every(d => d === r20.certa) && r20.mesIncerto.every(d => d === '') && r20.horaDoMes === '10:42',
     `data com o mês em letras: inteiro, com a primeira letra trocada e com traços dão ${r20.certa}: ${JSON.stringify(r20.mesLetras)}; duas letras trocadas, mês que serve para dois ("J9N", "MA1") e separado por pontos (jeito de CNPJ) ficam sem data: ${JSON.stringify(r20.mesIncerto)}; a hora é a da linha da data: "${r20.horaDoMes}"`);
   await page.close();
