@@ -10,7 +10,7 @@
     /* =========================================================
        APP CORE LOGIC & STATE
        ========================================================= */
-    const APP_VERSION = '0.9.16';
+    const APP_VERSION = '0.9.17';
     const APP_UPDATED = '24/12/2026';   // data desta versão
     // From the reading engine (leitura/texto.js)
     const ORDERED_FIELD_KEYS = Leitura.texto.CAMPOS;
@@ -1292,7 +1292,9 @@
           if (!r.ok) throw new Error(f);
           await r.arrayBuffer();   // sw.js keeps a copy as it passes
         }
-        showToast('Tudo guardado: o app lê fotos (com os dois leitores), PDF e códigos sem internet.', 'ok', 5000);
+        // sw.js não guarda o que não cabe no aparelho; o arquivo chega aqui do mesmo jeito
+        if ((await Promise.all(HEAVY_PARTS.map(partSaved))).includes(false)) showToast('Falta espaço neste aparelho para guardar tudo. Com internet, o app lê do mesmo jeito.', 'err', 8000);
+        else showToast('Tudo guardado: o app lê fotos (com os dois leitores), PDF e códigos sem internet.', 'ok', 5000);
       } catch (err) {
         showToast('Não consegui guardar tudo. Confira a internet e tente de novo.', 'err');
       }

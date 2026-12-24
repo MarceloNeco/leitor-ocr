@@ -325,6 +325,8 @@ Na 0.9.15 (pedido 45): em `readPaper` (`leitura/foto.js`), com o valor fechado, 
 
 Na 0.9.16: `leitura/neural.js` desiste de vez, na página, quando o navegador recusa o WebAssembly (antes tentava de novo a cada papel); as outras falhas continuam tentando no papel seguinte. Contrato de `Leitura.*` sem mudança.
 
+Na 0.9.17 (pedido 46): no `sw.js`, a cópia de uma parte pesada que não cabe no aparelho é ignorada e o arquivo segue para a página (antes o erro da cópia derrubava o arquivo, e a primeira leitura de foto falhava num aparelho cheio, mesmo com internet). Em `app.js`, "Guardar tudo" confere o que ficou guardado (`partSaved`) e diz quando faltou espaço.
+
 ## Ordem de serviço de oficina (0.9.7, pedido 37)
 
 Tipo `os_oficina` (família Casa, carro e academia; apps OmniLifeONE e MoneyTRIO), leitor `leitores/os-oficina.js`. A OS em foto ou PDF é lida uma vez e o `result` ganha duas partes, além dos campos da tela e dos `produtos` (serviços e peças, na tabela de produtos):
