@@ -1630,6 +1630,7 @@ VALOR TOTAL: R$ 68,90
         <div class="ia-prov" data-prov="${p.id}">
           <div class="ia-prov-cabeca"><strong>${escapeHtml(p.nome)}</strong><span class="ia-prov-status${p.temChave ? ' ok' : ''}">${p.temChave ? '✓ chave guardada' + (p.modelo ? ' · ' + escapeHtml(p.modelo) : '') : 'sem chave'}</span></div>
           <p class="ia-prov-custo">${escapeHtml(p.custo)}</p>
+          ${p.copiaAberta ? `<p class="ia-prov-copia">⚠ Esta chave também está numa cópia antiga, fora do cofre e sem PIN, de antes de o app ter cofre. Os apps SolverONE mais antigos ainda usam essa cópia: se você tirar, eles vão pedir a chave de novo. <button type="button" class="btn btn-secondary btn-sm" data-acao="tirar-copia">Tirar a cópia antiga</button></p>` : ''}
           ${p.temChave
             ? `<div class="ia-prov-acoes">${varios ? `<label class="ia-usar"><input type="radio" name="iaUsar" value="${p.id}"${atual === p.id ? ' checked' : ''}> Usar esta para ler</label>` : ''}<button type="button" class="btn btn-secondary btn-sm" data-acao="apagar">Apagar a chave</button></div>`
             : `<ol class="ia-passos"><li>Toque em <strong>Abrir o site da chave</strong>.</li>${p.passos.map(s => `<li>${escapeHtml(s)}</li>`).join('')}<li>Toque em <strong>Colar</strong> e depois em <strong>Salvar e testar</strong>.</li></ol>
@@ -1663,6 +1664,10 @@ VALOR TOTAL: R$ 68,90
           showToast(`Chave guardada. ${p.nome} vai ler com ${modelo}.`, 'ok', 6000);
           renderIaCard();
         } catch (err) { msg.textContent = Leitura.ia.explicar(err); b.disabled = false; }
+      } else if (b.dataset.acao === 'tirar-copia') {
+        Leitura.ia.tirarCopiaAberta(prov);
+        showToast('Cópia antiga apagada. A chave continua guardada no cofre.', 'ok', 6000);
+        renderIaCard();
       } else if (b.dataset.acao === 'apagar') {
         // com o cofre trancado, ele pede o PIN antes de apagar
         b.disabled = true;
@@ -1702,6 +1707,8 @@ VALOR TOTAL: R$ 68,90
       SolverCofre.painelDigital(document.getElementById('iaDigital'));
       // "Esqueci o PIN" apaga o cofre e as chaves que estavam nele: o quadro de Ajustes acompanha
       document.addEventListener('cofre:trancado', e => { if (e.detail && e.detail.motivo === 'apagado') renderIaCard(); });
+      // o cofre mudou (por outro app SolverONE ou outra aba): o quadro acompanha, menos com uma chave sendo digitada
+      document.addEventListener('cofre:mudou', () => { if (![...iaProvedores.querySelectorAll('.ia-chave')].some(c => c.value)) renderIaCard(); });
     }
 
     btnClearAllData.addEventListener('click', async () => {

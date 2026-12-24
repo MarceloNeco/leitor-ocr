@@ -120,28 +120,55 @@
   };
   // Há chave guardada? Responde sem abrir o cofre (ele sabe os nomes do que guarda, nunca os valores sem o PIN)
   const temChaveDe = prov => { try { const m = modulo(), c = cofre(); return m ? !!m.temChave(prov) : c ? !!c.tem('ia:' + prov) : false; } catch (e) { return false; } };
+  // O que deu errado no cofre: a pessoa disse "Agora não" (ou o cofre foi trocado em outra aba) = trancado;
+  // qualquer outra falha (navegador sem espaço, por exemplo) não se resolve digitando o PIN
+  const falhaDoCofre = e => falha(e && /^cofre-(trancado|trocado)$/.test(e.message) ? 'cofre-trancado' : 'cofre-falhou');
   // A chave, na hora de usar. Com o cofre trancado, ele pede o PIN (ou a digital); "Agora não" = 'cofre-trancado'
   async function lerChave(prov) {
     const m = modulo(), c = cofre();
     try { return texto(m ? await m.lerChave(prov) : c ? await c.ler('ia:' + prov, { motivo: MOTIVO.ler }) : ''); }
-    catch (e) { throw falha('cofre-trancado'); }
+    catch (e) { throw falhaDoCofre(e); }
   }
   // Guarda (ou, com valor vazio, apaga) a chave no cofre
   async function gravarChave(prov, valor) {
     const m = modulo(), c = cofre();
     if (!m && !c) throw falha('sem-cofre');
     try { await (m ? m.definirChave(prov, valor) : valor ? c.gravar('ia:' + prov, valor, { motivo: MOTIVO.guardar }) : c.apagar('ia:' + prov, { motivo: MOTIVO.apagar })); }
-    catch (e) { throw falha('cofre-trancado'); }
+    catch (e) { throw falhaDoCofre(e); }
   }
-  // A cópia em texto aberto que uma versão antiga deixou: sai junto com a chave apagada (senão o cofre a acharia
-  // de novo e a chave "voltaria"). As chaves dos outros provedores ficam como estavam.
-  function tirarCopiaAntiga(prov) {
-    const antigas = ler(ANTIGA, null);
-    if (!antigas || typeof antigas !== 'object' || !(prov in antigas)) return;
-    delete antigas[prov];
-    if (Object.keys(antigas).length) gravar(ANTIGA, antigas);
-    else { try { localStorage.removeItem(ANTIGA); } catch (e) { /* segue */ } }
+  // Os lugares antigos, em texto aberto, onde o cofre sabe procurar chave (o do módulo comum antigo e os de outros
+  // apps SolverONE): a lista é a do próprio cofre; sem ele, só o lugar que este motor usava
+  const lugaresAntigos = () => {
+    const c = cofre();
+    try { return c && typeof c.fontes === 'function' ? c.fontes() : [{ chave: ANTIGA, caminho: '', mapa: null, prefixo: 'ia:' }]; } catch (e) { return []; }
+  };
+  // As cópias em texto aberto da chave de um provedor nesses lugares. tirar = apaga só a chave dele (o resto do
+  // que o outro app guardou e as chaves dos outros provedores ficam; o item que ficar vazio sai inteiro).
+  // Devolve quantas cópias achou
+  function copiasAbertas(prov, tirar) {
+    let achadas = 0;
+    for (const f of lugaresAntigos()) {
+      const raiz = ler(f.chave, null);
+      let o = raiz;
+      for (const parte of (f.caminho ? String(f.caminho).split('.') : [])) o = o && typeof o === 'object' ? o[parte] : null;
+      if (!o || typeof o !== 'object') continue;
+      const campos = Object.keys(o).filter(k => typeof o[k] === 'string' && o[k] && (f.mapa ? f.mapa[k] : (f.prefixo || '') + k) === 'ia:' + prov);
+      achadas += campos.length;
+      if (!tirar || !campos.length) continue;
+      campos.forEach(k => { delete o[k]; });
+      if (!f.caminho && !Object.keys(raiz).length) { try { localStorage.removeItem(f.chave); } catch (e) { /* segue */ } }
+      else gravar(f.chave, raiz);
+    }
+    return achadas;
   }
+  // A chave apagada ou trocada não pode ficar em texto aberto: apagada, o cofre a acharia de novo e ela "voltaria";
+  // trocada, a velha continuaria legível sem PIN
+  const tirarCopiaAntiga = prov => copiasAbertas(prov, true);
+  // A chave já está no cofre (ele sabe os nomes do que guarda mesmo trancado)?
+  const noCofre = prov => { const c = cofre(); try { return !!c && c.nomes().indexOf('ia:' + prov) !== -1; } catch (e) { return false; } };
+  // Quem veio de uma versão antiga: a chave entrou no cofre, mas o cofre deixa a cópia antiga em texto aberto
+  // porque outros apps antigos ainda leem dali. A tela avisa (copiaAberta) e a pessoa decide tirar
+  const tirarCopiaAberta = prov => noCofre(prov) ? copiasAbertas(prov, true) : 0;
   const modelos = () => ler(MODELOS, {}) || {};
   const comChave = () => ORDEM.filter(temChaveDe);
   // O provedor que lê fotos: o escolhido em "usar esta" (se tem chave), senão o primeiro com chave
@@ -160,6 +187,7 @@
     const modelo = pr.escolher(ids);
     if (!modelo) throw falha('sem-modelo');
     await gravarChave(prov, c);
+    tirarCopiaAntiga(prov);
     gravar(MODELOS, Object.assign(modelos(), { [prov]: modelo }));
     return modelo;
   }
@@ -297,6 +325,7 @@
     switch (e && e.codigo) {
       case 'sem-chave': return 'Falta a chave da IA. Abra Ajustes → Ler com IA e cole uma.';
       case 'cofre-trancado': return 'O cofre das chaves está trancado, e sem o PIN a IA não usa a sua chave. Toque de novo e digite o PIN.';
+      case 'cofre-falhou': return 'Não deu para usar o cofre das chaves neste navegador (ele pode estar sem espaço). Feche o app, abra de novo e tente outra vez.';
       case 'sem-cofre': return 'Este app está sem o cofre de chaves (cofre.js), e a chave da IA só pode ficar nele.';
       case 'vazia': return 'Cole a chave no campo antes de salvar.';
       case 'formato': return 'Isso não parece uma chave deste provedor. Copie a chave inteira, sem espaços.';
@@ -317,9 +346,9 @@
   const precisaPerguntar = tipo => { const p = L.tipo(tipo).privacidade; return p === 'saude' || p === 'pessoal' || p === 'biometrico' || ler(AVISADO, '') !== 'sim'; };
 
   L.ia = {
-    provedores: () => ORDEM.map(p => ({ id: p, nome: PROVEDORES[p].nome, empresa: PROVEDORES[p].empresa, gratis: PROVEDORES[p].gratis, onde: PROVEDORES[p].onde, custo: PROVEDORES[p].custo, passos: PROVEDORES[p].passos, temChave: temChaveDe(p), modelo: modelos()[p] || '' })),
+    provedores: () => ORDEM.map(p => ({ id: p, nome: PROVEDORES[p].nome, empresa: PROVEDORES[p].empresa, gratis: PROVEDORES[p].gratis, onde: PROVEDORES[p].onde, custo: PROVEDORES[p].custo, passos: PROVEDORES[p].passos, temChave: temChaveDe(p), copiaAberta: noCofre(p) && copiasAbertas(p) > 0, modelo: modelos()[p] || '' })),
     temChave: () => comChave().length > 0,
-    provedorAtual, usarPara, guardarChave, apagarChave, lerFoto, aplicar, explicar, precisaPerguntar, entender, jpegDe,
+    provedorAtual, usarPara, guardarChave, apagarChave, tirarCopiaAberta, lerFoto, aplicar, explicar, precisaPerguntar, entender, jpegDe,
     naoPerguntarMais: () => gravar(AVISADO, 'sim'),
     sozinha: () => ler(SOZINHA, '') === 'sim',
     ligarSozinha: sim => gravar(SOZINHA, sim ? 'sim' : 'nao')
