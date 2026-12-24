@@ -10,7 +10,7 @@
     /* =========================================================
        APP CORE LOGIC & STATE
        ========================================================= */
-    const APP_VERSION = '0.9.12';
+    const APP_VERSION = '0.9.13';
     const APP_UPDATED = '24/12/2026';   // data desta versão
     // From the reading engine (leitura/texto.js)
     const ORDERED_FIELD_KEYS = Leitura.texto.CAMPOS;
@@ -284,17 +284,17 @@
           h.textContent = text;
           parent.appendChild(h);
         };
-        const button = (key, nome, parent) => {
+        const button = (tipo, nome, parent) => {
           const b = document.createElement('button');
           b.type = 'button';
-          b.className = 'doc-type-btn' + (key === suggested ? ' suggested' : '');
-          b.dataset.tipo = key;
-          b.innerHTML = escapeHtml(nome) + (key === suggested ? '<small>sugerido (último usado)</small>' : '');
+          b.className = 'doc-type-btn' + (tipo === suggested ? ' suggested' : '');
+          b.dataset.tipo = tipo;
+          b.innerHTML = escapeHtml(nome) + (tipo === suggested ? '<small>sugerido (último usado)</small>' : '');
           b.addEventListener('click', () => {
-            localStorage.setItem(DOC_TYPE_KEY, key);
+            localStorage.setItem(DOC_TYPE_KEY, tipo);
             docTypeDialog.close();
             const r = docTypeResolver; docTypeResolver = null;
-            if (r) r(key);
+            if (r) r(tipo);
           });
           parent.appendChild(b);
         };
