@@ -271,7 +271,7 @@
     // in doubt, offer both instead of filling the wrong one
     // A leitura neural (leitura/neural.js) é outro leitor, que não erra os mesmos dígitos que o Tesseract.
     // Quando ela lê o mesmo valor que outra leitura, o vizinho de um dígito que só o Tesseract viu é
-    // engano dele (106,27 nas leituras do Tesseract, 106,22 na neural e no papel)
+    // engano dele (o último dígito trocado nas leituras do Tesseract, o certo na neural e no papel)
     const neural = readings.find(r => r.bin === 'neural');
     const nCands = neural ? parseDocument(neural.text, tipo).candidatos.map(c => c.num) : [];
     const nBest = nCands.length ? nCands[0] : null;
