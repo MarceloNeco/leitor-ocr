@@ -785,11 +785,42 @@ As 7 fotos guardadas pela sessão do Opus (a mesa de 7 papéis de 02/11, a mesa 
 
 Os cinco valores que passaram a fechar, todos conferidos: o canhoto amassado, um ticket de estacionamento, uma nota de hortifrúti (antes em dúvida entre dois valores com um dígito de diferença) e dois canhotos de maquininha. Entre as opções apareceu o valor certo de mais três canhotos. Datas: a única data errada conhecida (um canhoto da mesa bege, com o dia trocado) agora sai certa, e mais cinco papéis ganharam data (um deles ainda não conferido na foto). Lojas: 21 papéis mudaram o nome; a maioria saiu mais limpa ou certa (seis que antes vinham com letras trocadas ou lixo), mas três trocaram um nome errado por outro errado (uma frase do papel no lugar da loja); a leitura neural é a mais confiante e passa a ser a escolhida para os outros campos em vários papéis. Tempo total das 7 fotos: cerca de 300 → 480 segundos neste computador (60% a mais).
 
-**Falta medir** nas 13 fotos reais da sessão do motor (48 papéis), que não estão nesta sessão.
+**Medido depois nas 13 fotos reais da sessão do motor** (48 papéis, as mesmas das medições da 0.9.8 à 0.9.12; 24/12/2026, pela conversa do motor, com a 0.9.13 publicada):
+
+| | 0.9.12 | 0.9.13 |
+|---|---|---|
+| Valor certo | 19 | **28** |
+| Em dúvida, com o valor certo entre as opções | 10 | 4 |
+| Em dúvida, sem o valor certo | 3 | 4 |
+| Vazio | 16 | 10 |
+| **Errado** | 0 | **2** |
+| Datas certas (dos 35 papéis com data no gabarito) | 22 | 26 |
+| Datas erradas | 1 | 1 |
+| Lojas certas (dos 25 papéis com loja no gabarito) | 8 a 10 | 13 |
+
+Tempo das 13 fotos: 583 a 790 segundos (três rodadas da 0.9.12) → 848. **Os 2 valores errados** quebram a regra principal (vazio é melhor que errado) e têm a mesma causa, que não é das duas regras novas do `decidirValor`: duas leituras do Tesseract da mesma imagem (tamanhos 1000 e 1400) concordam num valor errado, a em preto e branco não lê valor, e o laço do `readPaper` para ("valor fechado") sem fazer a leitura de contraste forte ('faixa'). Na 0.9.12 esses dois papéis ficavam em dúvida ou vazios porque a 'faixa' era feita cedo, pelo ramo do papel recortado sem tipo, e trazia o vizinho de um dígito; com a leitura neural antes do laço, o tipo sai na hora e esse ramo não roda. Nos dois, a leitura neural **não confirma** o valor (não tem candidato). Dos 30 valores preenchidos: 26 certos com o primeiro candidato da neural igual ao valor, 1 certo com a neural dizendo outro, 1 da ordem de serviço, e os 2 errados, os únicos sem candidato da neural. Conserto: `PENDENCIAS.md` 14.
 
 **Um conserto que os testes acharam**: a releitura de perto da linha da data (`lerDataDePerto`, item 38) escolhe a leitura com mais palavras boas para achar a linha; a leitura neural, a mais confiante, passava a ser a escolhida, mas ela não traz a posição de cada palavra, e a releitura não acontecia (nos três canhotos de mentira do teste 20, nenhuma releitura). Ela agora escolhe só entre as leituras do Tesseract.
 
 `testes/offline.js`: **120 de 120** (eram 119). Teste 2b novo (o leitor neural guardado lê sem internet um canhoto de mentira desenhado no teste); o teste 2 passa a esperar quatro partes em Ajustes → Guardar tudo.
+
+## Resultado da 0.9.14 (chaves de IA no cofre, cabeçalho de segurança, cópias dos mestres e manifesto; pedido 44, 24/12/2026)
+
+As regras de leitura não mudaram (item 43). Para provar, as 13 fotos reais (48 papéis) foram medidas na 0.9.13 publicada e na 0.9.14, no mesmo dia: **nenhum papel mudou em nenhum campo** (valor, opções, data, loja, tipo).
+
+| | 0.9.13 | 0.9.14 |
+|---|---|---|
+| Valor certo | 28 | 28 |
+| Em dúvida, com o valor certo entre as opções | 4 | 4 |
+| Em dúvida, sem o valor certo | 4 | 4 |
+| Vazio | 10 | 10 |
+| Errado | 2 | 2 (os mesmos; conserto na `PENDENCIAS.md` 14) |
+| Datas certas / erradas | 26 / 1 | 26 / 1 |
+| Lojas certas | 13 | 13 |
+
+Tempo das 13 fotos: 848 → 875 segundos (as duas rodadas dividiram a máquina com outras tarefas; é variação, não custo).
+
+`testes/offline.js`: **143 de 143** (eram 120). Teste 14 refeito para o cofre (a chave só sai do cofre, com PIN; "Agora não"; chave de versão antiga; apagar; cópia antiga em texto aberto, com aviso e botão; o quadro acompanha o cofre; falha que não é de PIN). Teste 22 novo (cópias dos mestres iguais byte a byte; tela sem script dentro; cabeçalho de segurança sem nenhuma recusa em toda a bateria, script injetado que não roda, pedido para fora que não sai; navegador que não conhece a permissão de WebAssembly; manifesto no contrato e igual ao código).
 
 ## Pendências conhecidas (ninguém pediu ainda)
 
