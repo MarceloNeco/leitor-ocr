@@ -875,26 +875,40 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   await page.waitForTimeout(800);
   const faixa = page.locator('.toast-msg', { hasText: 'Nova versão' });
   const naPrimeira = await faixa.count();
+  // A página conta as vezes em que uma versão nova assume (controllerchange)
+  await page.evaluate(() => { window.__trocas = 0; navigator.serviceWorker.addEventListener('controllerchange', () => { window.__trocas++; }); });
   const novaVersao = async () => {
     swNovo++;
+    const antes = await page.evaluate(() => window.__trocas);
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
-    return faixa.first().waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
+    return page.waitForFunction(n => window.__trocas > n, antes, { timeout: 60000 }).then(() => true).catch(() => false);
   };
-  // a versão nova chega no meio da leitura do exemplo: a faixa só depois que a leitura termina
-  await page.evaluate(() => navigator.serviceWorker.addEventListener('controllerchange', () => {
-    window.__lendo = document.getElementById('ocrProgressWrap').style.display === 'flex';
-  }));
+  // A versão nova chega no meio da leitura do exemplo: a faixa só depois que a leitura termina. A leitura fica
+  // parada num portão até a versão nova assumir. Sem o portão, a versão nova tinha de assumir enquanto o app
+  // baixava as partes pesadas pela primeira vez, e nessa hora o navegador às vezes adia a troca por mais de um
+  // minuto (medido: 3 falhas em 11 voltas com a máquina ocupada; o app se recupera sozinho na troca seguinte)
+  await page.evaluate(() => {
+    const ler = Leitura.ler, portao = new Promise(ok => { window.__soltar = ok; });
+    Leitura.ler = async (...a) => { await portao; return ler.apply(Leitura, a); };
+  });
   await page.click('#samplePosto');
-  const apareceu = await novaVersao();
-  const esperou = apareceu && await page.evaluate(() => window.__lendo === true && document.getElementById('fieldsEditorCard').style.display === 'flex');
+  const lendoTela = () => page.evaluate(() => document.getElementById('ocrProgressWrap').style.display === 'flex' && document.getElementById('fieldsEditorCard').style.display !== 'flex');
+  await page.waitForFunction(() => document.getElementById('ocrProgressWrap').style.display === 'flex', null, { timeout: 15000 }).catch(() => {});
+  const chegou = await lendoTela() && await novaVersao();
+  await page.waitForTimeout(500);
+  const semFaixaLendo = chegou && await lendoTela() && await faixa.count() === 0;
+  await page.evaluate(() => window.__soltar());
+  const apareceu = chegou && await faixa.first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+  const esperou = semFaixaLendo && apareceu && await page.evaluate(() => document.getElementById('fieldsEditorCard').style.display === 'flex');
   const fechou = apareceu && await faixa.getByRole('button', { name: 'Depois' }).tap({ timeout: 5000 })
     .then(() => faixa.first().waitFor({ state: 'detached', timeout: 5000 })).then(() => true).catch(() => false);
-  const apareceu2 = await novaVersao();
+  // sem leitura em andamento, a faixa aparece na hora
+  const apareceu2 = await novaVersao() && await faixa.first().waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
   await page.evaluate(() => { window.__antes = 1; });
   const recarregou = apareceu2 && await faixa.getByRole('button', { name: 'Atualizar' }).tap({ timeout: 5000 })
     .then(() => page.waitForFunction(() => !window.__antes, null, { timeout: 15000 })).then(() => true).catch(() => false);
-  check(naPrimeira === 0 && apareceu && esperou && fechou && recarregou,
-    `versão nova: sem faixa na primeira visita=${naPrimeira === 0}, faixa esperou a leitura terminar=${esperou}, "Depois" fechou=${fechou}, "Atualizar" recarregou=${recarregou}`);
+  check(naPrimeira === 0 && chegou && esperou && fechou && recarregou,
+    `versão nova: sem faixa na primeira visita=${naPrimeira === 0}, a versão nova assumiu no meio da leitura=${chegou}, sem faixa enquanto lia=${semFaixaLendo}, faixa quando a leitura terminou=${esperou}, "Depois" fechou=${fechou}, "Atualizar" recarregou=${recarregou}`);
   await tela.close();
 
   // 11. loja e produtos; prints com aviso repetido e o canhoto da mesma compra
