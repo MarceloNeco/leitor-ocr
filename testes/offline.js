@@ -107,6 +107,11 @@
 //    desempata o dia e o mês que as leituras do papel viram, nunca traz outro, e só
 //    preenche sozinha com duas releituras iguais; o ano em que as leituras
 //    discordam é o mais recente. Na foto de três canhotos, a linha de cada um é achada.
+// 21. Aparelho lento (cada leitura do OCR leva 13 segundos no relógio do app): na
+//    foto de um canhoto de lado junto de uma área clara sem texto (a primeira leitura
+//    pega a área clara, e a posição certa é a última das quatro), a procura da posição
+//    não desiste antes de tentar as quatro: o canhoto é lido na mesma posição que na
+//    velocidade normal.
 // Também avisa se a versão do sw.js não bate com a do index.html.
 
 const fs = require('fs');
@@ -357,6 +362,9 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   const viaAviso = await shot(slip('MASTERCARD', '1234', '60,00'), 'via-aviso.png');
   const grandeInclinado = await shot(girado(slipGrande('36,00'), 8), 'grande-inclinado.png');
   const cabecaParaBaixo = await shot(girado(slipGrande('16,00'), 180), 'cabeca-para-baixo.png');
+  // canhoto de lado, junto de uma área clara sem texto maior que ele (teste 21): a primeira leitura pega a área clara e
+  // não lê nada, e a posição certa do canhoto é a última das quatro que a procura tenta
+  const canhotoEClarao = await shot(`<div style="width:1800px;height:1250px;background:#3a2a1c;position:relative"><div style="position:absolute;left:50px;top:50px;width:950px;height:1100px;background:#f6f3ea"></div><div style="position:absolute;left:1050px;top:250px">${girado(slipGrande('16,00'), 90, 700)}</div></div>`, 'canhoto-e-clarao.png');
   const deLado = await shot(girado(slipGrande('23.00'), 90), 'de-lado.png');
   // cartões de crédito de mentira (números de teste públicos das bandeiras), para o teste 16
   const cartaoHtml = (num, nome, val, banco, marca, fundo, cor) => `<div style="width:856px;height:540px;border-radius:36px;background:${fundo};position:relative;font-family:'DejaVu Sans Mono',monospace">
@@ -1366,6 +1374,31 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   check(relidas.length === 3 && ['10/11/2026', '11/11/2026', '12/11/2026'].every((d, i) => relidas[i].filter(t => t.includes(d)).length >= 2),
     `foto de três canhotos: a linha da data de cada um é relida de perto (${JSON.stringify(relidas.map(l => l.length))} releituras; com a data pintada: ${JSON.stringify(['10/11/2026', '11/11/2026', '12/11/2026'].map((d, i) => (relidas[i] || []).filter(t => t.includes(d)).length))})`);
   await page.close();
+
+  // 21. Aparelho lento: o relógio do app anda 13 segundos a cada leitura do OCR (o limite da procura da posição é de 12).
+  // A mesma foto é lida antes na velocidade normal: se ela deixar de ser lida, o defeito é da foto de mentira, não do limite
+  const posicoes = pg => pg.evaluate(() => papers[0].readings.map(r => ((Math.round(r.rot) % 360) + 360) % 360));
+  page = await open();
+  const normal = await send(page, [canhotoEClarao], 'auto'), posNormal = await posicoes(page);
+  await page.close();
+  page = await open();
+  await page.evaluate(async () => {
+    await Leitura.carregarScript('tesseract/tesseract.min.js');
+    let feitas = 0;
+    const agora = Date.now.bind(Date), cria = Tesseract.createWorker;
+    Date.now = () => agora() + feitas * 13000;
+    Tesseract.createWorker = async (...a) => {
+      const w = await cria(...a), le = w.recognize.bind(w);
+      w.recognize = async (...b) => { const r = await le(...b); feitas++; return r; };
+      return w;
+    };
+  });
+  const lento = await send(page, [canhotoEClarao], 'auto'), posLento = await posicoes(page);
+  await page.close();
+  check(normal.values[0] === 'R$ 16,00' && normal.fields[0].Hora === '14:07' && posNormal[0] === 270,
+    `canhoto de lado junto de uma área clara, velocidade normal: Valor=${normal.values[0] || '-'}, Hora=${normal.fields[0].Hora || '-'}, posições das leituras ${JSON.stringify(posNormal)} (a certa, 270, é a quarta que a procura tenta)`);
+  check(lento.fields[0].Hora === '14:07' && posLento[0] === 270 && ['R$ 16,00', ''].includes(lento.values[0]),
+    `o mesmo canhoto num aparelho lento: a procura chega à quarta posição (posições das leituras ${JSON.stringify(posLento)}, Hora=${lento.fields[0].Hora || '-'}); Valor=${lento.values[0] || '-'} (certo ou vazio, nunca outro)`);
 
   check(external.size === 0, 'nenhum pedido para fora do app' + (external.size ? ': ' + [...external].join(', ') : ''));
   check(logs.length === 0, 'nenhum erro de página' + (logs.length ? ': ' + logs.join(' | ') : ''));
