@@ -97,7 +97,8 @@
             .replace(/^(?:[^A-ZÀ-Ú\s]\s+)+/, '');   // the paper's edge read as "2 " or "= " before the name
           score += 1.5;
         }
-        text = text.replace(/^[^A-ZÀ-Ú0-9]+|[^A-ZÀ-Ú0-9.&)]+$/g, '').replace(/\s+[\d\s#\-]+$/, '');
+        text = text.replace(/^[^A-ZÀ-Ú0-9]+|[^A-ZÀ-Ú0-9.&)]+$/g, '').replace(/\s+[\d\s#\-]+$/, '')
+          .replace(/^[À-Ú]\s+|\s+[À-Ú]$/g, '');   // a borda do papel lida como letra solta com acento ("Õ ", " À")
         if (/\d+[.,]\d{2}\b/.test(text)) return;   // a price: an item line, not a name
         const m = text.match(/^(?:COMPRA|ESTABELECIMENTO|LOJA)\s*[:\-]?\s+(.{3,})$/);
         if (m) { text = m[1]; score += 2; }
@@ -135,7 +136,9 @@
     // the other reading's whole word wins
     const inteiro = cands.find(c => c.text.length > best.text.length && c.text.length <= best.text.length + 2 &&
       c.text.endsWith(best.text) && /^[A-ZÀ-Ú]+$/.test(c.text.slice(0, c.text.length - best.text.length)));
-    return (inteiro || best).text;
+    // E a borda lida como letra solta sem acento no fim ("CASA MODELO A"): vale o nome que outra leitura viu sem ela
+    const semBorda = !inteiro && /\s[A-Z]$/.test(best.text) && cands.find(c => c.text === best.text.slice(0, -2));
+    return (inteiro || semBorda || best).text;
   }
 
   // Guesses the document type from the words that give it away. A paper
