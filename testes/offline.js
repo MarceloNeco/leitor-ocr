@@ -685,9 +685,25 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   await page.click('.nav-tab-btn[data-tab="tab-settings"]');
   await page.waitForSelector('#btnSaveAllOffline', { state: 'visible', timeout: 60000 });
   await page.click('#btnSaveAllOffline');
-  await page.waitForFunction(() => document.querySelectorAll('#offlineParts li').length === 3 && [...document.querySelectorAll('#offlineParts li')].every(l => l.textContent.includes('✅')), null, { timeout: 120000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelectorAll('#offlineParts li').length === 4 && [...document.querySelectorAll('#offlineParts li')].every(l => l.textContent.includes('✅')), null, { timeout: 120000 }).catch(() => {});
   const parts = await page.$$eval('#offlineParts li', ls => ls.map(l => l.textContent.trim()));
-  check(parts.length === 3 && parts.every(t => t.includes('✅')), 'Guardar tudo: ' + parts.join(' | '));
+  check(parts.length === 4 && parts.every(t => t.includes('✅')), 'Guardar tudo: ' + parts.join(' | '));
+  await page.close();
+
+  // 2b. O leitor neural (leitura/neural.js, PaddleOCR) guardado lê sem internet: um canhoto de mentira
+  // desenhado aqui, com o valor numa linha
+  page = await open();
+  await context.setOffline(true);
+  const neural = await page.evaluate(async () => {
+    await Leitura.precisa('foto');
+    const c = document.createElement('canvas'); c.width = 640; c.height = 260;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 640, 260); x.fillStyle = '#111'; x.font = '30px monospace';
+    ['VIA CLIENTE', 'CREDITO A VISTA', 'VALOR: R$ 37,50'].forEach((t, i) => x.fillText(t, 40, 60 + i * 70));
+    const t0 = performance.now(), r = await Leitura.neural.ler(c);
+    return { texto: r ? r.text : null, ms: Math.round(performance.now() - t0) };
+  });
+  await context.setOffline(false);
+  check(neural.texto && /R\$ ?37,50/.test(neural.texto) && /CREDITO A VISTA/.test(neural.texto), `leitor neural sem internet: "${(neural.texto || '').replace(/\n/g, ' / ')}" em ${neural.ms} ms`);
   await page.close();
 
   // 3. PDF com texto e PDF escaneado

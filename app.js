@@ -10,7 +10,7 @@
     /* =========================================================
        APP CORE LOGIC & STATE
        ========================================================= */
-    const APP_VERSION = '0.9.13';
+    const APP_VERSION = '0.9.14';
     const APP_UPDATED = '24/12/2026';   // data desta versão
     // From the reading engine (leitura/texto.js)
     const ORDERED_FIELD_KEYS = Leitura.texto.CAMPOS;
@@ -1258,7 +1258,7 @@
 
     // The heavy parts of the reading engine (photo reader, PDF, codes) are kept
     // on the device the first time they are used, or all at once here
-    const HEAVY_PARTS = ['foto', 'pdf', 'codigos'];
+    const HEAVY_PARTS = ['foto', 'neural', 'pdf', 'codigos'];
     async function partSaved(id) {
       if (!('caches' in window)) return false;
       for (const f of Leitura.catalogo.capacidades[id].pesados) {
@@ -1292,7 +1292,7 @@
           if (!r.ok) throw new Error(f);
           await r.arrayBuffer();   // sw.js keeps a copy as it passes
         }
-        showToast('Tudo guardado: o app lê fotos, PDF e códigos sem internet.', 'ok', 5000);
+        showToast('Tudo guardado: o app lê fotos (com os dois leitores), PDF e códigos sem internet.', 'ok', 5000);
       } catch (err) {
         showToast('Não consegui guardar tudo. Confira a internet e tente de novo.', 'err');
       }
