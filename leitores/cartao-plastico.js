@@ -219,7 +219,8 @@
     if (!window.Tesseract) await L.carregarScript('tesseract/tesseract.min.js');
     T = window.Tesseract;
     const base = L.url('tesseract/');
-    return T.createWorker('por', 1, { workerPath: base + 'worker.min.js', corePath: base, langPath: base });
+    // workerBlobURL: false: ver OCR_WORKER em leitura/foto.js (o leitor não depende do cabeçalho de segurança da página)
+    return T.createWorker('por', 1, { workerPath: base + 'worker.min.js', corePath: base, langPath: base, workerBlobURL: false });
   }
 
   L.lerCartao = async (fonte, opcoes = {}) => {
