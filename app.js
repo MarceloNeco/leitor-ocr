@@ -738,7 +738,8 @@
       if (Leitura.ia.sozinha() && Leitura.ia.temChave()) {
         for (let i = 0; i < papers.length; i++) {
           const p = papers[i], classe = Leitura.tipo(p.tipo).privacidade;
-          if (p.img && p.result.expectsValue && p.result.valor === null && (classe === 'financeiro' || classe === 'comum') && !Leitura.tipo(p.tipo).semIA) await lerComIA(i, true);
+          // cofre das chaves trancado e a pessoa disse "Agora não": o PIN não é pedido de novo a cada papel
+          if (p.img && p.result.expectsValue && p.result.valor === null && (classe === 'financeiro' || classe === 'comum') && !Leitura.tipo(p.tipo).semIA && await lerComIA(i, true) === 'trancado') break;
         }
       }
     }
@@ -747,7 +748,8 @@
     // do aparelho: a pessoa confirma antes (sempre, para saúde, documento
     // pessoal e rosto; para os outros, até pedir para não perguntar mais).
     // semPerguntar: a opção "usar a IA sozinho" de Ajustes já é a permissão
-    // para comprovantes e notas.
+    // para comprovantes e notas. A chave vem do cofre: trancado, ele pede o PIN
+    // (ou a digital); se a pessoa não abrir, nada sai e a função devolve 'trancado'.
     async function lerComIA(i, semPerguntar = false) {
       const p = papers[i];
       if (!p || !p.img) return;
@@ -773,6 +775,7 @@
         console.warn('IA falhou:', err);
         showToast(Leitura.ia.explicar(err), 'err', 8000);
         if (i === currentPaper) showPaper(i);
+        if (err && err.codigo === 'cofre-trancado') return 'trancado';
       }
     }
 
@@ -1661,9 +1664,13 @@ VALOR TOTAL: R$ 68,90
           renderIaCard();
         } catch (err) { msg.textContent = Leitura.ia.explicar(err); b.disabled = false; }
       } else if (b.dataset.acao === 'apagar') {
-        Leitura.ia.apagarChave(prov);
-        showToast('Chave apagada deste navegador.', 'ok');
-        renderIaCard();
+        // com o cofre trancado, ele pede o PIN antes de apagar
+        b.disabled = true;
+        try {
+          await Leitura.ia.apagarChave(prov);
+          showToast('Chave apagada deste navegador.', 'ok');
+          renderIaCard();
+        } catch (err) { msg.textContent = Leitura.ia.explicar(err); b.disabled = false; }
       }
     });
     iaProvedores.addEventListener('change', e => {
@@ -1685,6 +1692,17 @@ VALOR TOTAL: R$ 68,90
     document.addEventListener('visibilitychange', () => { if (!document.hidden) voltaDaChave(); });
     window.addEventListener('pageshow', voltaDaChave);
     renderIaCard();
+    // Cofre comum das chaves (cofre.js). Regras do PIN ligadas, o padrão da plataforma para app com dado pessoal:
+    // com chave guardada, o PIN é pedido ao abrir o app, e o cofre tranca ao sair, depois de 1 minuto escondido e
+    // de 5 minutos sem uso (uma leitura em andamento só adia). "Agora não" deixa usar o app com o cofre trancado:
+    // o PIN volta a ser pedido quando a IA for usada. Sem chave guardada, nunca pede nada.
+    if (window.SolverCofre) {
+      SolverCofre.proteger({ motivo: { pt: 'O Leitor de Comprovantes usa as suas chaves de IA guardadas neste navegador.', en: 'Leitor de Comprovantes uses your AI keys saved in this browser.' }, ocupado: () => lendo });
+      // abrir com a digital do aparelho: o cofre desenha o quadro sozinho (só aparece depois que o cofre existe)
+      SolverCofre.painelDigital(document.getElementById('iaDigital'));
+      // "Esqueci o PIN" apaga o cofre e as chaves que estavam nele: o quadro de Ajustes acompanha
+      document.addEventListener('cofre:trancado', e => { if (e.detail && e.detail.motivo === 'apagado') renderIaCard(); });
+    }
 
     btnClearAllData.addEventListener('click', async () => {
       const confirmed = await promptConfirm(

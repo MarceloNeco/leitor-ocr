@@ -1223,8 +1223,12 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   page = await open();
   await janelaCofre(page, true);
   const antesTrancadoIA14 = pedidosIA.length;
-  const doisIA14 = await send(page, [semValor, semValor2], 'cartao');
+  // (a janela do PIN aparece assim que os dois são lidos: as abas só são conferidas depois dela)
+  await page.setInputFiles('#fileInputGallery', [semValor, semValor2]);
+  await page.waitForSelector('#docTypeDialog[open]', { timeout: 60000 });
+  await page.click('#docTypeDialog button[data-tipo="cartao"]');
   await janelaCofre(page, true);
+  const doisIA14 = await readTabs(page);
   await page.waitForFunction(() => [...document.querySelectorAll('#toastContainer > *')].some(t => /cofre/i.test(t.textContent)), null, { timeout: 30000 });
   await page.waitForTimeout(1500);
   check(doisIA14.tabs.length === 2 && await page.$('#solver-cofre') === null && pedidosIA.length === antesTrancadoIA14 && await page.$('#btnUsarValorIA') === null,
@@ -1272,8 +1276,8 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   await page.waitForSelector('#btnUsarValorIA', { timeout: 30000 });
   const leituraAntigaIA14 = pedidosIA.filter(p => p.o === 'leitura').slice(leiturasAntesIA14), depoisAntigaIA14 = await estadoCofre(page);
   check(/Proteger as chaves de IA/.test(ofertaAntigaIA14) && antesAntigaIA14.status === 'gemini:guardada,anthropic:guardada' && !antesAntigaIA14.cofre && /Proteger as chaves de IA/.test(criarAntigaIA14)
-    && leituraAntigaIA14.length === 1 && leituraAntigaIA14[0].quem === 'gemini' && leituraAntigaIA14[0].chave === 'AIzaANTIGA1234567890abcdefghij' && depoisAntigaIA14.nomes === 'ia:anthropic,ia:gemini',
-    `chave guardada por uma versão antiga continua valendo: o app mostra "chave guardada", pede para criar o PIN no primeiro uso, lê com ela e a põe no cofre (${depoisAntigaIA14.nomes})`);
+    && leituraAntigaIA14.length === 1 && leituraAntigaIA14[0].quem === 'anthropic' && leituraAntigaIA14[0].chave === 'sk-ant-antiga-1234567890abcdef' && depoisAntigaIA14.nomes === 'ia:anthropic,ia:gemini',
+    `chave guardada por uma versão antiga continua valendo: o app mostra "chave guardada", pede para criar o PIN no primeiro uso, lê com ela (${leituraAntigaIA14.map(l => l.quem).join()}) e põe as duas no cofre (${depoisAntigaIA14.nomes})`);
   // apagar tira do cofre e da cópia antiga: a chave apagada não volta, nem com o cofre trancado; a outra fica
   await page.click('.nav-tab-btn[data-tab="tab-settings"]');
   await page.click('.ia-prov[data-prov="gemini"] button[data-acao="apagar"]');
@@ -1301,7 +1305,7 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   page = await open();
   const logsCartao = [];
   page.on('console', m => logsCartao.push(m.text()));
-  const lidoVisa = await page.evaluate(async b64 => { const r = await fetch('data:image/png;base64,' + b64); return Leitura.lerCartao(await r.blob()); }, fs.readFileSync(cartaoVisa).toString('base64'));
+  const lidoVisa = await page.evaluate(async b64 => Leitura.lerCartao(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'image/png' })), fs.readFileSync(cartaoVisa).toString('base64'));
   check(lidoVisa && lidoVisa.final === '1111' && lidoVisa.bandeira === 'Visa' && lidoVisa.nome === 'FULANO DE TAL' && lidoVisa.validade === '08/29' && lidoVisa.conferido === true
     && Object.keys(lidoVisa).sort().join(',') === 'bandeira,conferido,emissor,final,nome,validade,virtual' && lidoVisa.virtual === null && !temNumero(JSON.stringify(lidoVisa)),
     `cartão Visa de teste: só final, bandeira, nome, validade, emissor, conferido e virtual (${JSON.stringify(lidoVisa)})`);
@@ -1319,7 +1323,7 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   check(/•••• 4444 ✓/.test(telaCartao) && /Mastercard/.test(telaCartao) && /MARIA EXEMPLO SILVA/.test(telaCartao) && /11\/30/.test(telaCartao) && !temNumero(telaCartao)
     && !temNumero(guardadoCartao.tudo) && guardadoCartao.trabalho === null && !logsCartao.some(temNumero),
     `cartão escuro de cabeça para baixo pela tela: "${telaCartao}"; nada guardado no aparelho (trabalho: ${guardadoCartao.trabalho ? 'sim' : 'não'}) e nada no console`);
-  const lerArquivoCartao = f => page.evaluate(async b64 => { const r = await fetch('data:image/png;base64,' + b64); return Leitura.lerCartao(await r.blob()); }, fs.readFileSync(f).toString('base64'));
+  const lerArquivoCartao = f => page.evaluate(async b64 => Leitura.lerCartao(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'image/png' })), fs.readFileSync(f).toString('base64'));
   const lidoEsc = await lerArquivoCartao(printEscondido), lidoLista = await lerArquivoCartao(printLista);
   check(lidoEsc && lidoEsc.final === null && lidoEsc.conferido === false && lidoEsc.virtual === 'temporario' && lidoEsc.validade === '11/30' && lidoEsc.nome === 'MARIA EXEMPLO SILVA'
     && lidoLista && lidoLista.final === '7013' && lidoLista.conferido === true && lidoLista.bandeira === 'Elo' && lidoLista.virtual === 'virtual' && lidoLista.validade === '03/28'
@@ -1343,7 +1347,7 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   // 17. Vários canhotos numa foto (leitura/varios.js): um item por canhoto, no contrato do ARQUITETURA.md
   page = await open();
   const varios = await page.evaluate(async b64 => {
-    const blob = await (await fetch('data:image/png;base64,' + b64)).blob();
+    const blob = new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'image/png' });
     return Leitura.lerVarios(new File([blob], 'mesa.png', { type: 'image/png' }));
   }, fs.readFileSync(mesaCanhotos).toString('base64'));
   const chavesContrato = 'arquivo,aut,bandeira,cnpj,confianca,data,doc,documento,final,hora,loja,mesmaCompra,nsu,opcoes,papel,parcelas,tipo,valor';
