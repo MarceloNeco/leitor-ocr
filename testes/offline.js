@@ -1297,6 +1297,72 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
     && nenhumaIA14.nomes === '' && nenhumaIA14.aberta === null && nenhumaIA14.status === 'gemini:sem chave,anthropic:sem chave' && !abertoNenhumaIA14.includes('sk-ant-antiga'),
     'apagar uma chave tira do cofre e da cópia antiga em texto aberto: ela não volta ao reabrir o app, e a outra chave continua guardada; apagar com o cofre trancado pede o PIN');
   await page.close();
+  // chave deixada por OUTRO app antigo, no outro lugar em texto aberto que o cofre conhece ('dgo:global:ia'): apagar
+  // tira a chave de lá também (o resto do que o outro app guardou fica) e ela não volta ao reabrir
+  const abertaEm = (pg, k) => pg.evaluate(k => localStorage.getItem(k), k);
+  const janelaSeVier = async pg => { if (await pg.waitForSelector('#solver-cofre input[type=password]', { timeout: 4000 }).then(() => true, () => false)) { await janelaCofre(pg, true); return true; } return false; };
+  page = await open();
+  await page.evaluate(async () => {
+    await SolverCofre.apagarCofre();
+    localStorage.setItem('dgo:global:ia', JSON.stringify({ provedor: 'gemini', chaves: { gemini: 'AIzaOUTROAPP234567890abcdefghij' } }));
+  });
+  await page.close();
+  page = await open();
+  await janelaCofre(page, true);
+  const antesOutroIA14 = await estadoCofre(page);
+  await page.click('.nav-tab-btn[data-tab="tab-settings"]');
+  await page.click('.ia-prov[data-prov="gemini"] button[data-acao="apagar"]');
+  await semChaveIA14('gemini').catch(() => {});
+  const depoisOutroIA14 = await estadoCofre(page), restoOutroIA14 = await abertaEm(page, 'dgo:global:ia');
+  await page.close();
+  page = await open();
+  const voltouOutroIA14 = await janelaSeVier(page), reabertoOutroIA14 = await estadoCofre(page);
+  check(antesOutroIA14.status === 'gemini:guardada,anthropic:sem chave' && depoisOutroIA14.status === 'gemini:sem chave,anthropic:sem chave' && restoOutroIA14 === JSON.stringify({ provedor: 'gemini', chaves: {} })
+    && !voltouOutroIA14 && reabertoOutroIA14.status === 'gemini:sem chave,anthropic:sem chave',
+    `chave deixada por outro app antigo em texto aberto: apagar tira a chave de lá também (fica só o resto: ${restoOutroIA14}) e ela não volta ao reabrir (${reabertoOutroIA14.status})`);
+  // quem veio de uma versão antiga e criou o PIN: a chave está no cofre, mas a cópia antiga em texto aberto fica
+  // (outros apps antigos ainda a usam). O quadro avisa e oferece tirar a cópia; a chave continua no cofre
+  await page.evaluate(() => { localStorage.removeItem('dgo:global:ia'); localStorage.setItem('dgo:global:chaves-ia', JSON.stringify({ gemini: 'AIzaANTIGA1234567890abcdefghij', anthropic: 'sk-ant-antiga-1234567890abcdef' })); });
+  await page.close();
+  page = await open();
+  await janelaCofre(page);
+  await page.waitForFunction(() => SolverCofre.nomes().length === 2, null, { timeout: 30000 });
+  await page.click('.nav-tab-btn[data-tab="tab-settings"]');
+  const avisosIA14 = () => page.$$eval('#iaProvedores .ia-prov', els => els.map(e => e.dataset.prov + ':' + (e.querySelector('.ia-prov-copia') ? 'avisa' : 'não avisa')).join());
+  await page.waitForFunction(() => document.querySelectorAll('#iaProvedores .ia-prov-copia').length === 2, null, { timeout: 5000 }).catch(() => {});
+  const avisoAntesIA14 = await avisosIA14(), textoAvisoIA14 = await page.$eval('#iaProvedores', e => (e.querySelector('.ia-prov-copia') || { textContent: '' }).textContent);
+  const tirarIA14 = await page.$('.ia-prov[data-prov="gemini"] button[data-acao="tirar-copia"]');
+  if (tirarIA14) { await tirarIA14.click(); await page.waitForFunction(() => !document.querySelector('.ia-prov[data-prov="gemini"] .ia-prov-copia'), null, { timeout: 5000 }).catch(() => {}); }
+  const avisoDepoisIA14 = await avisosIA14(), cofreTirouIA14 = await estadoCofre(page);
+  check(avisoAntesIA14 === 'gemini:avisa,anthropic:avisa' && /fora do cofre/.test(textoAvisoIA14) && /pedir a chave de novo/.test(textoAvisoIA14) && avisoDepoisIA14 === 'gemini:não avisa,anthropic:avisa'
+    && cofreTirouIA14.aberta === JSON.stringify({ anthropic: 'sk-ant-antiga-1234567890abcdef' }) && cofreTirouIA14.nomes === 'ia:anthropic,ia:gemini' && cofreTirouIA14.status === 'gemini:guardada,anthropic:guardada',
+    `cópia antiga da chave fora do cofre: o quadro avisa (${avisoAntesIA14}) e oferece tirar; tirada a do Gemini, a chave continua no cofre e a do outro provedor fica como estava (${avisoDepoisIA14}; no cofre: ${cofreTirouIA14.nomes})`);
+  // guardar uma chave nova (por quem usa o motor: Leitura.ia.guardarChave) não deixa a chave velha em texto aberto
+  await page.evaluate(() => Leitura.ia.guardarChave('anthropic', 'sk-ant-nova-1234567890abcdefgh'));
+  const cofreNovaIA14 = await estadoCofre(page), abertoNovaIA14 = await guardadoAberto(page);
+  check(cofreNovaIA14.aberta === null && cofreNovaIA14.nomes === 'ia:anthropic,ia:gemini' && !abertoNovaIA14.includes('sk-ant-antiga') && !abertoNovaIA14.includes('sk-ant-nova'),
+    'guardar uma chave nova tira a cópia velha em texto aberto daquele provedor: a nova fica só no cofre');
+  // o cofre mudou por fora (outro app SolverONE, outra aba): o quadro de Ajustes acompanha, sem apagar o que a
+  // pessoa está digitando no campo da chave
+  await page.evaluate(() => SolverCofre.apagar('ia:gemini'));
+  const acompanhouIA14 = await semChaveIA14('gemini').then(() => true, () => false);
+  if (acompanhouIA14) await page.fill('.ia-prov[data-prov="gemini"] .ia-chave', 'AIzaDIGITANDO');
+  await page.evaluate(() => SolverCofre.gravar('ia:groq', 'chave-de-outro-app-1234567890'));
+  await page.waitForTimeout(300);
+  const digitadoIA14 = acompanhouIA14 ? await page.inputValue('.ia-prov[data-prov="gemini"] .ia-chave') : '';
+  check(acompanhouIA14 && digitadoIA14 === 'AIzaDIGITANDO', `o quadro de Ajustes acompanha o cofre mudado por fora (${acompanhouIA14 ? 'acompanhou' : 'ficou parado'}) e não apaga o que a pessoa está digitando ("${digitadoIA14}")`);
+  // falha do cofre que não é PIN (navegador sem espaço): a mensagem não manda digitar o PIN
+  const falhaCofreIA14 = await page.evaluate(async () => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) { if (k === 'dgo:global:cofre') throw new DOMException('sem espaço', 'QuotaExceededError'); return original.call(this, k, v); };
+    try { await Leitura.ia.guardarChave('gemini', 'AIzaNOVA1234567890abcdefghijkl'); return 'guardou'; }
+    catch (e) { return Leitura.ia.explicar(e); }
+    finally { Storage.prototype.setItem = original; }
+  });
+  check(/Não deu para/.test(falhaCofreIA14) && !/trancado|PIN/.test(falhaCofreIA14), `quando o cofre falha por outro motivo (navegador sem espaço), o aviso não manda digitar o PIN: "${falhaCofreIA14.slice(0, 90)}"`);
+  // deixa o navegador sem cofre e sem chave para os testes seguintes
+  await page.evaluate(async () => { await SolverCofre.apagarCofre(); localStorage.removeItem('dgo:global:chaves-ia'); localStorage.removeItem('dgo:global:ia-modelos'); });
+  await page.close();
 
   // 16. Cartão de crédito pela câmera (leitores/cartao-plastico.js), com números de teste públicos das
   // bandeiras: só o final, a bandeira, o nome e a validade saem; o número inteiro não aparece na tela, no
