@@ -190,10 +190,11 @@
   }
 
   // A data com o mês em três letras ("15/JAN/2026", canhoto de algumas maquininhas) vira "15/01/2026". Vale com
-  // uma letra trocada pela leitura ("2UT"), se só um mês serve ("JU?" não: junho ou julho)
+  // uma letra trocada pela leitura ("2UT"), se só um mês serve ("JU?" não: junho ou julho). Só com barra ou
+  // traço: com pontos é pedaço de CNPJ ou de número de lei
   const MESES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
   function mesEmNumero(texto) {
-    return texto.replace(/\b(\d{2})([\/\.-])([A-Z0-9]{3})\2(\d{2}|\d{4})\b/g, (tudo, d, sep, m, a) => {
+    return texto.replace(/\b(\d{2})([\/-])([A-Z0-9]{3})\2(\d{2}|\d{4})\b/g, (tudo, d, sep, m, a) => {
       const serve = MESES.includes(m) ? [m] : MESES.filter(mes => [0, 1, 2].filter(i => mes[i] === m[i]).length === 2);
       return serve.length === 1 ? `${d}/${String(MESES.indexOf(serve[0]) + 1).padStart(2, '0')}/${a}` : tudo;
     });
