@@ -973,7 +973,10 @@
       if (!faixa) break;
       aviso(label + (faixa.aviso || 'Lendo o rodapé mais de perto...'));
       // letra miúda e clara (o cabeçalho de um pedido de entrega): o leitor pede a faixa pelo leitor neural, que a lê melhor
-      readings.push((faixa.neural && await lerNeural(faixa.rot, faixa.region)) || await read(faixa.rot, false, faixa.largura || 4000, faixa.region));
+      const lida = (faixa.neural && await lerNeural(faixa.rot, faixa.region)) || await read(faixa.rot, false, faixa.largura || 4000, faixa.region);
+      // e pode ficar só com um pedaço dela, ou com nada (faixa.so): o que mais ela pegou, até de outro papel, não entra
+      const fica = faixa.so ? faixa.so(lida) : lida;
+      if (fica) readings.push(fica);
     }
 
     // A linha da data, de perto, nos papéis de compra (canhoto, cupom, conta)

@@ -165,9 +165,6 @@
     // restaurant bill, but has its sections, totals of services and parts
     // and dates in and out: with its own signs it comes first (leitores/os-oficina.js)
     if (L.leitores['os-oficina'] && L.leitores['os-oficina'].reconhece(text)) return 'os_oficina';
-    // A via da cozinha de um pedido de entrega fala de crédito e de bandeira como um canhoto de cartão, mas
-    // traz a conta do pedido (total do pedido, taxas, o que foi pago): é conta (leitores/conta.js)
-    if (L.leitores.conta && L.leitores.conta.reconhece(text)) return 'conta';
     // A card bill or a condo's financial report talks about credit and debit
     // all the time, like a card slip, but no slip says "pagamento mínimo" or
     // "posição financeira": with 6 or more of their own signs, they come
@@ -183,6 +180,10 @@
       const score = (text.match(L.leitores[key].sinais) || []).length;
       if (score > bestScore) { best = key; bestScore = score; }
     });
+    // A via da cozinha de um pedido de entrega fala de crédito e de bandeira como um canhoto de cartão, mas
+    // traz a conta do pedido (total do pedido, taxas, o que foi pago): é conta (leitores/conta.js). O cupom
+    // fiscal que cita o pedido continua cupom fiscal
+    if (best !== 'nfce' && L.leitores.conta && L.leitores.conta.reconhece(text)) return 'conta';
     if (best !== 'livre') return best;
     // No money reader recognized the paper (they come first, because they
     // read the amount): the other types of the catalog by their own signs, so
@@ -369,10 +370,13 @@
           if (alt) f.val = alt; else fields.splice(fields.indexOf(f), 1);
         }
       }
-      // O leitor que sabe onde o nome fica no seu papel diz qual é ('' = não foi lido: campo vazio, nunca
-      // outra linha no lugar); os outros papéis, pela busca geral
+      // O leitor que sabe onde a loja fica no seu papel responde por ela: { razao, cnpj } (razao '' = não foi
+      // lida: campo vazio, nunca outra linha no lugar). O CNPJ é só o que ele disser: outro CNPJ do papel
+      // pode ser de outra pessoa (o "CNPJ na nota" do cliente, num pedido de entrega). Os outros papéis,
+      // pela busca geral
       const doLeitor = def.estabelecimento ? def.estabelecimento(readings) : null;
-      const estab = doLeitor !== null ? doLeitor : pickEstablishment(readings);
+      const estab = doLeitor ? doLeitor.razao : pickEstablishment(readings);
+      if (doLeitor && fields.some(x => x.key === 'CNPJ')) fields.splice(fields.findIndex(x => x.key === 'CNPJ'), 1);
       const f = fields.find(x => x.key === 'Estabelecimento');
       if (estab && f) f.val = estab;
       else if (estab) fields.unshift({ key: 'Estabelecimento', val: estab });
@@ -381,7 +385,7 @@
       // (nome fantasia) and the category; the legal name gets its own field
       if (L.estabelecimento) {
         const cnpjF = fields.find(x => x.key === 'CNPJ');
-        const cnpj = [cnpjF && cnpjF.val].concat(readings.flatMap(r => String(r.text || '').match(/\d{2}[.\s]{0,2}\d{3}[.\s]{0,2}\d{3}\s?\/\s?\d{4}\s?-?\s?\d{2}/g) || [])).find(c => L.cnpjValido(c));
+        const cnpj = doLeitor ? doLeitor.cnpj : [cnpjF && cnpjF.val].concat(readings.flatMap(r => String(r.text || '').match(/\d{2}[.\s]{0,2}\d{3}[.\s]{0,2}\d{3}\s?\/\s?\d{4}\s?-?\s?\d{2}/g) || [])).find(c => L.cnpjValido(c));
         const e = L.estabelecimento({ razao: estab, cnpj, cabecalho: String(readings[0].text || '').split('\n').slice(0, 8).join(' ') });
         if (e.razao || e.cnpj) {
           estabelecimento = e;
