@@ -273,6 +273,14 @@ const cupom = (cnpj, aPagar) => ['MERCADO FICTICIO', 'EMPRESA FICTICIA COMERCIO 
 const slipGrande = (valor, loja = 'BAR EXEMPLO ME', hora = '14:07') => `<div style="width:520px;padding:40px 30px;font:bold 26px monospace;color:#111;background:#fff;line-height:1.6;">
   VIA CLIENTE (1)<br>${loja}<br>10/10/2026 ${hora}<br>CREDITO A VISTA<br>MASTERCARD ****1234<br>
   <span style="font-size:54px;font-weight:900;letter-spacing:2px">R$${valor}</span><br>AUT 654321 NSU 000123</div>`;
+// Via da cozinha de um pedido de aplicativo de entrega, de mentira: o aplicativo e a loja em letra miúda no alto, a tarja
+// preta com o número do pedido de lado a lado do papel, os dados do cliente, os itens e a conta do pedido no fim
+const pedidoEntrega = `<div style="width:520px;padding:30px 30px 40px;font:bold 24px monospace;color:#111;background:#fff;line-height:1.5;">
+  <div style="text-align:center;font-size:22px">iFood<br>CANTINA EXEMPLO - CENTRO<br>COZINHA</div>
+  <div style="margin:10px -30px;padding:6px 0;background:#111;color:#fff;font-size:60px;text-align:center">1234</div>
+  CODIGO DE COLETA: 5678<br>Data: 10/10/2026 - 13:24:31<br>Cliente Exemplo da Silva<br>0800 000 0000 ID: 12345678<br>Endereco: Rua Exemplo, 100<br>Comp: Ap 1<br>Bairro: Centro<br>
+  ITENS DO PEDIDO (2)<br>1x Frango Assado R$ 60,00<br>2x Arroz R$ 40,00<br>* Pagamento realizado *<br>Online - CREDITO - MASTERCARD<br>
+  Valor total do pedido: R$ 100,00<br>Taxa de servico: R$ 1,50<br>Taxa de entrega: R$ 8,00<br>Descontos: -R$ 5,00<br>Pagamento via iFood: -R$ 104,50<br>Cobrar do cliente: R$ 0,00<br>CPF na nota: 00000000000</div>`;
 const girado = (inner, graus, lado = 760) => `<div style="width:${lado}px;height:${lado}px;display:flex;align-items:center;justify-content:center"><div style="transform:rotate(${graus}deg)">${inner}</div></div>`;
 // Avisos de banco como os de verdade, numa tela clara
 const aviso = (titulo, corpo) => `<div style="margin:0 0 18px;padding:22px;border-radius:18px;border:1px solid #ddd;background:#fff;font:22px Arial;color:#111;line-height:1.4"><b>Banco Exemplo</b> · agora<br><b>${titulo}</b><br>${corpo}</div>`;
@@ -391,6 +399,7 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   const printB = await shot(telaAvisos(compra('22,90', lojaBase, '11h30') + compra('60,00', 'RESTAURANTE EXEMPLO', '14h07')
     + aviso('Pix enviado', 'Você enviou R$ 15,00 para FULANO FICTICIO.')), 'printB.png');
   const viaAviso = await shot(slip('MASTERCARD', '1234', '60,00'), 'via-aviso.png');
+  const pedidoFoto = await shot(pedidoEntrega, 'pedido.png');
   const grandeInclinado = await shot(girado(slipGrande('36,00'), 8), 'grande-inclinado.png');
   const cabecaParaBaixo = await shot(girado(slipGrande('16,00'), 180), 'cabeca-para-baixo.png');
   // canhoto de lado, junto de uma área clara sem texto maior que ele (teste 21): a primeira leitura pega a área clara e
@@ -1882,6 +1891,115 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
     + (conf1.status || conf2.status ? ': ' + ((conf2.stdout || '') + (conf2.stderr || '')).split('\n').filter(l => l.trim()).slice(-6).join(' | ').slice(0, 600) : ''));
   check(manifesto.versao === vApp && Object.entries(MESTRES).every(([f, [versao]]) => ((manifesto.arquivos_mestre || []).find(m => m.arquivo === f) || {}).versao === versao),
     `o manifesto diz a versão do app (${manifesto.versao}) e as versões das cópias dos mestres`);
+
+  // 23. Pedido de entrega (a via da cozinha, impressa pelo sistema do aplicativo): "valor total do pedido" é só a soma
+  // dos itens; o que a pessoa pagou é isso mais as taxas menos o desconto, conferido com o que o papel diz que foi pago.
+  // A loja é a do cabeçalho, acima da tarja preta do número do pedido; nada do cliente vai para os campos
+  page = await open();
+  const ped = await send(page, [pedidoFoto], 'auto');
+  const fPed = ped.fields[0];
+  const iPed = await page.evaluate(() => ({ tipo: papers[0].tipo, status: papers[0].result.status.text, neurais: papers[0].readings.filter(r => r.bin === 'neural').map(r => r.text.trim()) }));
+  const cabLido = iPed.neurais.length === 2 ? iPed.neurais[1] : '';
+  check(iPed.tipo === 'conta' && ped.values[0] === 'R$ 104,50' && /soma do pedido/.test(iPed.status) && fPed.Data === '10/10/2026',
+    `pedido de entrega: o valor é o que foi pago (itens + taxas - desconto), não o "total do pedido": tipo=${iPed.tipo}, Valor=${ped.values[0] || '-'} (${iPed.status}), Data=${fPed.Data || '-'}`);
+  check(/^CANTINA EXEMPLO/.test(fPed.Estabelecimento || '') && /^\W*iFood/i.test(cabLido) && cabLido.split('\n').length <= 5,
+    `pedido de entrega: a loja é a do cabeçalho, acima da tarja preta do número do pedido: ${fPed.Estabelecimento || '-'}; o cabeçalho foi lido de perto pelo leitor neural (${iPed.neurais.length} leituras dele) e dessa leitura só ficam as linhas do cabeçalho (${cabLido.split('\n').length})`);
+  const doCliente = /CLIENTE EXEMPLO|RUA EXEMPLO|0800|12345678|0{11}|\bAP 1\b/i;
+  check(!Object.values(fPed).some(v => doCliente.test(v)), `pedido de entrega: nome, telefone, endereço e CPF do cliente ficam fora dos campos (${Object.keys(fPed).join(', ')})`);
+  const r23 = await page.evaluate(cnpjCliente => {
+    const T = Leitura.texto;
+    const lida = (text, bin = false) => ({ text, words: [], conf: 80, rot: 0, bin, size: 1000, lines: text.split('\n').map(t => ({ text: t, conf: 90 })) });
+    const cab = 'iFood\nCANTINA EXEMPLO - CENTRO\nCOZINHA\n1234\n', cli = 'CODIGO DE COLETA: 5678\nData: 10/10/2026 - 13:24:31\nCliente Exemplo da Silva\n0800 000 0000 ID: 12345678\nEndereco: Rua Exemplo, 100\n';
+    const conta = (o = {}) => 'ITENS DO PEDIDO (2)\n1x Frango Assado R$ 60,00\n2x Arroz R$ 40,00\nOnline - CREDITO - MASTERCARD\nValor total do pedido: R$ ' + (o.itens || '100,00') + '\n'
+      + `Taxa de servico: R$ ${o.servico || '1,50'}\nTaxa de entrega: R$ 8,00\nDescontos: -R$ 5,00\n` + (o.pago === null ? '' : `Pagamento via ${o.app || 'iFood'}: -R$ ${o.pago || '104,50'}\n`) + (o.cobrar === null ? '' : `Cobrar do cliente: R$ ${o.cobrar || '0,00'}`) + (o.fim || '');
+    const res = leituras => { const r = T.buildResult(leituras, 'conta', [], 0); return { valor: r.valor, opcoes: r.candidates, status: r.status.text, loja: (r.fields.find(f => f.key === 'Estabelecimento') || {}).val || '', campos: r.fields.map(f => f.key + '=' + f.val).join('; ') }; };
+    const le = (...textos) => res(textos.map((t, i) => lida(t, [false, 'neural', true, 'faixa'][i])));
+    return {
+      umaFecha: le(cab + cli + conta({ servico: '7,50' }), cab + cli + conta(), cab + cli + conta({ servico: '1,80' })),
+      duasPago: le(cab + cli + conta({ servico: '7,50' }), cab + cli + conta({ servico: '1,80' })),
+      nenhuma: le(cab + cli + conta({ servico: '7,50', pago: '104,50' }), cab + cli + conta({ servico: '1,80', pago: '184,50' })),
+      naEntrega: le(cab + cli + conta({ pago: null, cobrar: '104,50' }), cab + cli + conta({ pago: null, cobrar: '104,50' })),
+      semCabecalho: le(cli + conta(), cli + conta()),
+      // a leitura de perto do cabeçalho (o recorte do papel começa em 400 de altura; a foto está a 0,5 de escala)
+      faixas: (() => {
+        const F = (...a) => { const p = Leitura.tipo('conta').faixa ? Leitura.tipo('conta').faixa(...a) : undefined; return p && JSON.parse(JSON.stringify(p)); };
+        const noPapel = (texto, conf, y) => Object.assign(lida(texto), { frame: { cx: 100, cy: 400, cw: 1000, ch: 2000, scale: 0.5 }, lines: texto.split('\n').map(t => ({ text: t, conf })),
+          words: [{ text: 'iFood', bbox: { x0: 200, y0: y, x1: 260, y1: y + 20 } }] });
+        return { semCabecalho: F([noPapel(cli + conta(), 90, 900)]), malLido: F([noPapel(cab + cli + conta(), 60, 40)]), bemLido: F([noPapel(cab + cli + conta(), 95, 40)]),
+          segunda: F([noPapel(cab + cli + conta(), 60, 40)], 1), mesa: F([noPapel('RESTAURANTE EXEMPLO\nCONFERENCIA DE CONTA\nMESA 03\nTOTAL R$ 100,00', 60, 40)]) };
+      })(),
+      // achados da revisão independente. O valor só vale com a soma fechando e duas leituras diferentes de acordo:
+      // uma leitura fecha num valor e as outras em outro; dois valores pagos lidos duas vezes cada; a mesma leitura duas vezes
+      fechaErrada: le(cab + cli + conta({ itens: '100,08', pago: '104,58' }), cab + cli + conta(), cab + cli + conta()),
+      empate: le(cab + cli + conta({ servico: '7,50', pago: '184,50' }), cab + cli + conta({ servico: '7,50', pago: '184,50' }), cab + cli + conta({ servico: '7,50' }), cab + cli + conta({ servico: '7,50' })),
+      mesmaLeitura: res([lida(cab + cli + conta()), lida(cab + cli + conta())]),
+      // a linha do que foi pago pelo aplicativo está lá, mas ilegível: não vale só o que se cobra na entrega
+      ilegivel: le(cab + cli + conta({ pago: '54 S0', cobrar: '50,00' }), cab + cli + conta({ pago: '54 S0', cobrar: '50,00' })),
+      // o ponto do milhar lido como vírgula; o troco na mesma linha do que se cobra; o nome do aplicativo lido com zeros
+      milhar: le(cab + cli + conta({ itens: '1,100,00', pago: '1,104,50' }), cab + cli + conta({ itens: '1,100,00', pago: '1,104,50' })),
+      troco: le(cab + cli + conta({ pago: null, cobrar: '104,50 (troco para R$ 200,00)' }), cab + cli + conta({ pago: null, cobrar: '104,50 (troco para R$ 200,00)' })),
+      zeros: le(cab + cli + conta({ app: 'IF00D', cobrar: null }), cab + cli + conta({ app: 'IF00D', cobrar: null })),
+      // nada do cliente: a leitura perdeu as linhas entre o nome do aplicativo e o cliente; o CNPJ na nota é do cliente
+      clienteLoja: le('iFood\nCliente Exemplo da Silva\n0800 000 0000 ID: 12345678\nEndereco: Rua Exemplo, 100\n' + conta(), 'iFood\nCliente Exemplo da Silva\n0800 000 0000 ID: 12345678\nEndereco: Rua Exemplo, 100\n' + conta()),
+      telefoneLoja: le('iFood\n0800 000 0000 ID: 12345678\nEndereco: Rua Exemplo, 100\n' + conta(), 'iFood\n0800 000 0000 ID: 12345678\nEndereco: Rua Exemplo, 100\n' + conta()),
+      cobrarLoja: le('Valor total do pedido: R$ 100,00\nTaxa de servico: R$ 1,50\nTaxa de entrega: R$ 8,00\nDescontos: -R$ 5,00\nPagamento via\niFood\nCobrar do cliente: R$ 0,00', cli + conta()),
+      cnpj: le(cab + cli + conta({ fim: '\nCNPJ na nota: ' + cnpjCliente }), cab + cli + conta({ fim: '\nCNPJ na nota: ' + cnpjCliente })),
+      // um cupom fiscal que fala em "total do pedido" e "pagamento via iFood" continua cupom fiscal
+      nfce: T.detectDocType([lida('LANCHONETE EXEMPLO LTDA\nDANFE NFC-e - Documento Auxiliar da Nota Fiscal de Consumidor Eletronica\nQTDE UN VL ITEM\n1 Suco 1 UN X 10,00\nQTDE TOTAL DE ITENS 1\n'
+        + 'Total do pedido: R$ 50,00\nPagamento via iFood: R$ 50,00\nConsulte pela Chave de Acesso\nProtocolo de Autorizacao 123\nEmissao 10/10/2026\nTributos Totais Incidentes R$ 5,00')]),
+      // a faixa é pedida na rotação da leitura que reconheceu o pedido, e dela só ficam as linhas do cabeçalho
+      // (a faixa acima do recorte pode pegar outro papel da mesa)
+      faixaRot: (() => {
+        const q = cy => ({ cx: 100, cy, cw: 1000, ch: 2000, scale: 0.5 });
+        const p = Leitura.tipo('conta').faixa ? Leitura.tipo('conta').faixa([Object.assign(lida('xx yy zz'), { rot: 90, frame: q(900) }), Object.assign(lida(cli + conta()), { frame: q(400) })]) : null;
+        const so = p && p.so ? p.so : () => undefined, outro = 'SUPER EXEMPLO LTDA\nCNPJ ' + cnpjCliente + '\n09/09/2026 08:00\nTOTAL R$ 77,00';
+        const com = so(lida(outro + '\n' + cab.trim())), sem = so(lida(outro));
+        return { rot: p ? p.rot : null, cy: p ? p.region.cy : null, com: com ? com.text : com, sem };
+      })(),
+      // a leitura só do cabeçalho, mesmo sendo a de mais certeza, não é a que dá os outros campos (a data)
+      parte: (() => {
+        const r = T.buildResult([lida(cab + cli + conta({ servico: '7,50' })), Object.assign(lida(cab.trim()), { conf: 99 })], 'conta', [], 0);
+        const campo = k => (r.fields.find(f => f.key === k) || {}).val || '';
+        return { valor: r.valor, data: campo('Data'), loja: campo('Estabelecimento'), campos: r.fields.map(f => f.key + '=' + f.val).join('; ') };
+      })(),
+      // recibo de balcão com palavras parecidas ("total do pedido", "pagamento via PIX") não é pedido de entrega
+      balcao: le('LANCHONETE EXEMPLO LTDA\nPEDIDO 15\n1x Suco R$ 10,00\nTotal do pedido: R$ 50,00\nPagamento via PIX: R$ 50,00', 'LANCHONETE EXEMPLO LTDA\nPEDIDO 15\n1x Suco R$ 10,00\nTotal do pedido: R$ 50,00\nPagamento via PIX: R$ 50,00'),
+      // um papel cheio de palavras de canhoto de cartão continua sendo pedido de entrega
+      tipo: T.detectDocType([lida(cab + cli + conta() + '\nVIA CLIENTE\nCARTAO FINAL 1234\nCREDITO A VISTA\nAUT 123456 NSU 000123\nTERMINAL POS1234\nAPROVADO')]),
+      // e a conta de mesa de sempre não muda
+      mesa: le('RESTAURANTE EXEMPLO\nCONFERENCIA DE CONTA\nMESA 03 - 2 PESSOAS\nSUBTOTAL R$ 90,91\nGORJETA 10% R$ 9,09\nTOTAL R$ 100,00', 'RESTAURANTE EXEMPLO\nCONFERENCIA DE CONTA\nMESA 03 - 2 PESSOAS\nSUBTOTAL R$ 90,91\nGORJETA 10% R$ 9,09\nTOTAL R$ 100,00')
+    };
+  }, cnpjOficina);
+  check(r23.umaFecha.valor === 104.5 && /soma do pedido/.test(r23.umaFecha.status) && r23.duasPago.valor === null && r23.duasPago.opcoes.join() === '104.5'
+    && r23.naEntrega.valor === 104.5 && r23.tipo === 'conta' && r23.mesa.valor === 100,
+    `pedido de entrega, regras de texto: a soma fecha numa leitura e outras leem o mesmo valor pago=${r23.umaFecha.valor} (${r23.umaFecha.status}); em nenhuma a soma fecha, mesmo com duas leituras iguais do valor pago: `
+    + `vazio com ele como opção (Valor=${r23.duasPago.valor}, opções=${JSON.stringify(r23.duasPago.opcoes)}); pago na entrega ("cobrar do cliente")=${r23.naEntrega.valor}; com palavras de canhoto continua tipo=${r23.tipo}; a conta de mesa não muda=${r23.mesa.valor}`);
+  check(r23.nenhuma.valor === null && r23.nenhuma.opcoes.includes(104.5) && !r23.nenhuma.opcoes.includes(100),
+    `pedido de entrega em que a soma não fecha e o valor pago foi lido de dois jeitos: campo vazio com os valores pagos como opção, nunca o "total do pedido": Valor=${r23.nenhuma.valor}, opções=${JSON.stringify(r23.nenhuma.opcoes)}`);
+  check(/^CANTINA EXEMPLO/.test(r23.umaFecha.loja) && r23.semCabecalho.loja === '',
+    `pedido de entrega: a loja é a linha abaixo do nome do aplicativo ("${r23.umaFecha.loja}"); sem o cabeçalho lido, o campo fica vazio, nunca com o nome do cliente ("${r23.semCabecalho.loja}")`);
+  const pedidoSemValor = (x, ...ops) => x.valor === null && ops.every(o => x.opcoes.includes(o));
+  check(pedidoSemValor(r23.fechaErrada, 104.5, 104.58) && pedidoSemValor(r23.empate, 104.5, 184.5) && pedidoSemValor(r23.mesmaLeitura, 104.5) && pedidoSemValor(r23.ilegivel) && !r23.ilegivel.opcoes.includes(50)
+    && r23.milhar.valor === 1104.5 && r23.troco.valor === 104.5 && r23.zeros.valor === 104.5,
+    `pedido de entrega, valor errado nunca sai como certo: uma leitura fecha num valor e as outras em outro=${r23.fechaErrada.valor} (opções ${JSON.stringify(r23.fechaErrada.opcoes)}); dois valores pagos lidos duas vezes cada=${r23.empate.valor}; `
+    + `a mesma leitura duas vezes=${r23.mesmaLeitura.valor}; linha do pagamento ilegível=${r23.ilegivel.valor} (opções ${JSON.stringify(r23.ilegivel.opcoes)}); milhar com vírgula=${r23.milhar.valor}; troco na mesma linha=${r23.troco.valor}; aplicativo lido com zeros=${r23.zeros.valor}`);
+  const semCnpj = !/CNPJ|Raz[aã]o social/.test(r23.cnpj.campos) && !r23.cnpj.campos.includes(cnpjOficina) && /^CANTINA EXEMPLO/.test(r23.cnpj.loja);
+  check(r23.clienteLoja.loja === '' && r23.telefoneLoja.loja === '' && r23.cobrarLoja.loja === '' && semCnpj,
+    `pedido de entrega, nada do cliente vira campo: leitura que perdeu as linhas entre o aplicativo e o cliente, loja="${r23.clienteLoja.loja}"; telefone logo abaixo do aplicativo, loja="${r23.telefoneLoja.loja}"; `
+    + `"pagamento via / iFood / cobrar do cliente", loja="${r23.cobrarLoja.loja}"; o "CNPJ na nota" do cliente não vira CNPJ da loja (${r23.cnpj.campos.replace(cnpjOficina, '<o CNPJ do cliente>')})`);
+  check(r23.nfce === 'nfce' && r23.faixaRot.rot === 0 && r23.faixaRot.cy === 0 && r23.faixaRot.com === 'iFood\nCANTINA EXEMPLO - CENTRO\nCOZINHA\n1234' && r23.faixaRot.sem === null,
+    `pedido de entrega e os outros papéis: cupom fiscal com "total do pedido" e "pagamento via iFood" continua tipo=${r23.nfce}; a faixa do cabeçalho é pedida na rotação da leitura que reconheceu o pedido (${r23.faixaRot.rot}); `
+    + `dela só ficam as linhas do cabeçalho (${JSON.stringify(r23.faixaRot.com)}), e nada quando ela não traz o cabeçalho (${r23.faixaRot.sem})`);
+  const fx = r23.faixas, reg = f => (f && f.region) || {};
+  check(reg(fx.semCabecalho).cy === 0 && reg(fx.semCabecalho).ch >= 400 && reg(fx.semCabecalho).ch < 500 && fx.semCabecalho.neural === true
+    && reg(fx.malLido).cy === 400 && reg(fx.malLido).ch === 360 && fx.malLido.neural === true && fx.bemLido === null && fx.segunda === null && fx.mesa === null,
+    `pedido de entrega: sem o cabeçalho em nenhuma leitura, o leitor pede a faixa logo acima do recorte (de ${reg(fx.semCabecalho).cy} a ${reg(fx.semCabecalho).cy + reg(fx.semCabecalho).ch}); `
+    + `com a loja lida sem certeza, pede a faixa em volta do nome do aplicativo (de ${reg(fx.malLido).cy} a ${reg(fx.malLido).cy + reg(fx.malLido).ch}), pelo leitor neural; `
+    + `com a loja bem lida, uma vez já pedida ou em conta de mesa, não pede nada (${fx.bemLido}, ${fx.segunda}, ${fx.mesa})`);
+  check(r23.parte.valor === null && r23.parte.data === '10/10/2026' && /^CANTINA EXEMPLO/.test(r23.parte.loja) && r23.balcao.valor === 50 && /^LANCHONETE EXEMPLO/.test(r23.balcao.loja),
+    `pedido de entrega: a leitura só do cabeçalho dá a loja ("${r23.parte.loja}") e não tira a data dos campos (${r23.parte.campos}); `
+    + `recibo de balcão com "total do pedido" e "pagamento via PIX" continua lido como sempre (Valor=${r23.balcao.valor}, loja "${r23.balcao.loja}")`);
+  await page.close();
 
   check(external.size === 0, 'nenhum pedido para fora do app' + (external.size ? ': ' + [...external].join(', ') : ''));
   check(logs.length === 0, 'nenhum erro de página' + (logs.length ? ': ' + logs.join(' | ') : ''));

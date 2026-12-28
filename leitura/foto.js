@@ -902,11 +902,16 @@
 
     // Leitura neural (PaddleOCR, no aparelho): um segundo leitor, de outro tipo, como mais uma leitura
     // do mesmo recorte. Ela conta como qualquer outra: o valor só fecha quando duas leituras concordam
+    const lerNeural = async (rot, recorte) => {
+      if (!(L.neural && L.neural.ler)) return null;
+      const canvas = buildOcrCanvas(img, rot, 'cru', 1600, recorte);
+      const n = await L.neural.ler(canvas), f = canvas.frame;
+      return n ? Object.assign({ rot, bin: 'neural', size: 1600, region: { cx: f.cx, cy: f.cy, cw: f.cw, ch: f.ch }, frame: f }, n) : null;
+    };
     if (L.neural && L.neural.ler) {
       aviso(label + 'Lendo com o leitor neural...');
-      const canvas = buildOcrCanvas(img, base, 'cru', 1600, region || (img.cutOut ? 'all' : null));
-      const n = await L.neural.ler(canvas), f = canvas.frame;
-      if (n) readings.push(Object.assign({ rot: base, bin: 'neural', size: 1600, region: { cx: f.cx, cy: f.cy, cw: f.cw, ch: f.ch }, frame: f }, n));
+      const n = await lerNeural(base, region || (img.cutOut ? 'all' : null));
+      if (n) readings.push(n);
     }
 
     // More readings of the same photo: as photographed, larger, with
@@ -966,8 +971,12 @@
     for (let k = 0; k < 3 && L.tipo(tipo).faixa; k++) {
       const faixa = L.tipo(tipo).faixa(readings, k);
       if (!faixa) break;
-      aviso(label + 'Lendo o rodapé mais de perto...');
-      readings.push(await read(faixa.rot, false, faixa.largura || 4000, faixa.region));
+      aviso(label + (faixa.aviso || 'Lendo o rodapé mais de perto...'));
+      // letra miúda e clara (o cabeçalho de um pedido de entrega): o leitor pede a faixa pelo leitor neural, que a lê melhor
+      const lida = (faixa.neural && await lerNeural(faixa.rot, faixa.region)) || await read(faixa.rot, false, faixa.largura || 4000, faixa.region);
+      // e pode ficar só com um pedaço dela, ou com nada (faixa.so): o que mais ela pegou, até de outro papel, não entra
+      const fica = faixa.so ? faixa.so(lida) : lida;
+      if (fica) readings.push(fica);
     }
 
     // A linha da data, de perto, nos papéis de compra (canhoto, cupom, conta)
