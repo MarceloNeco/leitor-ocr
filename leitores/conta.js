@@ -1,7 +1,7 @@
 /* leitores/conta.js — conta de restaurante (conferência de mesa) e pedido de entrega.
    sinais: palavras que denunciam o tipo; palavras: o que acompanha o valor;
    ignorar: linhas que nunca têm o valor (subtotal, gorjeta, por pessoa...).
-   Pedido de entrega (a via da cozinha ou do entregador, impressa pelo sistema do aplicativo de entrega):
+   Pedido de entrega (a via da cozinha de um pedido do iFood, impressa pelo sistema do aplicativo):
    "valor total do pedido" é só a soma dos itens. O que a pessoa paga é isso mais as taxas (serviço,
    entrega) menos os descontos, e o papel diz como foi pago: "pagamento via <aplicativo>" (já pago) e
    "cobrar do cliente" (na entrega).
@@ -16,7 +16,8 @@
 (function (L) {
   'use strict';
   const textoDe = readings => readings.map(r => String(r.text || '')).join('\n').toUpperCase();
-  const reconhece = texto => /TOTAL DO PEDID/.test(texto) && /PAGAMENTO VIA|COBRAR DO \S?LIENTE/.test(texto);
+  // "pagamento via PIX" num recibo de balcão não é pedido de entrega: só o pago pelo aplicativo ou cobrado na entrega
+  const reconhece = texto => /TOTAL DO PEDID/.test(texto) && /PAGAMENTO VIA \S?FOOD|COBRAR DO \S?LIENTE/.test(texto);
   // o último valor em dinheiro da linha, em centavos ("R$ 10.00": a foto troca a vírgula por ponto)
   const centavos = l => { const v = l.match(/(?:\d{1,3}(?:\.\d{3})+|\d+)\s?[.,]\s?\d{2}(?!\d)/g); return v ? +v[v.length - 1].replace(/\D/g, '') : null; };
 
