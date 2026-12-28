@@ -1925,6 +1925,14 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
         return { semCabecalho: F([noPapel(cli + conta(), 90, 900)]), malLido: F([noPapel(cab + cli + conta(), 60, 40)]), bemLido: F([noPapel(cab + cli + conta(), 95, 40)]),
           segunda: F([noPapel(cab + cli + conta(), 60, 40)], 1), mesa: F([noPapel('RESTAURANTE EXEMPLO\nCONFERENCIA DE CONTA\nMESA 03\nTOTAL R$ 100,00', 60, 40)]) };
       })(),
+      // a leitura só do cabeçalho, mesmo sendo a de mais certeza, não é a que dá os outros campos (a data)
+      parte: (() => {
+        const r = T.buildResult([lida(cab + cli + conta({ servico: '7,50' })), Object.assign(lida(cab.trim()), { conf: 99 })], 'conta', [], 0);
+        const campo = k => (r.fields.find(f => f.key === k) || {}).val || '';
+        return { valor: r.valor, data: campo('Data'), loja: campo('Estabelecimento'), campos: r.fields.map(f => f.key + '=' + f.val).join('; ') };
+      })(),
+      // recibo de balcão com palavras parecidas ("total do pedido", "pagamento via PIX") não é pedido de entrega
+      balcao: le('LANCHONETE EXEMPLO LTDA\nPEDIDO 15\n1x Suco R$ 10,00\nTotal do pedido: R$ 50,00\nPagamento via PIX: R$ 50,00', 'LANCHONETE EXEMPLO LTDA\nPEDIDO 15\n1x Suco R$ 10,00\nTotal do pedido: R$ 50,00\nPagamento via PIX: R$ 50,00'),
       // um papel cheio de palavras de canhoto de cartão continua sendo pedido de entrega
       tipo: T.detectDocType([lida(cab + cli + conta() + '\nVIA CLIENTE\nCARTAO FINAL 1234\nCREDITO A VISTA\nAUT 123456 NSU 000123\nTERMINAL POS1234\nAPROVADO')]),
       // e a conta de mesa de sempre não muda
@@ -1945,6 +1953,9 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
     `pedido de entrega: sem o cabeçalho em nenhuma leitura, o leitor pede a faixa logo acima do recorte (de ${reg(fx.semCabecalho).cy} a ${reg(fx.semCabecalho).cy + reg(fx.semCabecalho).ch}); `
     + `com a loja lida sem certeza, pede a faixa em volta do nome do aplicativo (de ${reg(fx.malLido).cy} a ${reg(fx.malLido).cy + reg(fx.malLido).ch}), pelo leitor neural; `
     + `com a loja bem lida, uma vez já pedida ou em conta de mesa, não pede nada (${fx.bemLido}, ${fx.segunda}, ${fx.mesa})`);
+  check(r23.parte.valor === null && r23.parte.data === '10/10/2026' && /^CANTINA EXEMPLO/.test(r23.parte.loja) && r23.balcao.valor === 50 && /^LANCHONETE EXEMPLO/.test(r23.balcao.loja),
+    `pedido de entrega: a leitura só do cabeçalho dá a loja ("${r23.parte.loja}") e não tira a data dos campos (${r23.parte.campos}); `
+    + `recibo de balcão com "total do pedido" e "pagamento via PIX" continua lido como sempre (Valor=${r23.balcao.valor}, loja "${r23.balcao.loja}")`);
   await page.close();
 
   check(external.size === 0, 'nenhum pedido para fora do app' + (external.size ? ': ' + [...external].join(', ') : ''));
