@@ -864,7 +864,7 @@ Nenhuma regra de leitura mudou (`sw.js` e um aviso da tela), por isso as fotos r
 
 **Teste 10 (faixa de versão nova)**, que falhava de vez em quando nas duas conversas. A causa, medida passo a passo: o teste precisava que a versão nova assumisse enquanto o app baixava as partes pesadas pela primeira vez; nessa hora o navegador às vezes deixa a versão nova instalada, esperando, por mais de um minuto, e a faixa não aparece dentro do prazo do teste. O app se recupera sozinho: em todas as falhas, a troca seguinte de versão mostrou a faixa e "Atualizar" recarregou. Com a máquina ocupada por uma medição de fotos, o teste antigo falhou 3 vezes em 11 voltas. O teste novo segura a leitura num portão até a versão nova assumir, confere que a faixa **não** aparece enquanto lê, solta a leitura e confere que a faixa aparece no fim: 12 de 12 com a mesma máquina ocupada. Prova de que o teste pega: com dois erros plantados no app (a faixa no meio da leitura; a faixa adiada que não volta), ele falha nos dois.
 
-`testes/offline.js`: **RESULTADO_SUITE** (eram 148). Teste 10b novo, com duas verificações: aparelho sem espaço lê a foto; "Guardar tudo" diz que faltou espaço.
+`testes/offline.js`: **150 de 150** (eram 148). Teste 10b novo, com duas verificações: aparelho sem espaço lê a foto; "Guardar tudo" diz que faltou espaço.
 
 ## Pendências conhecidas (ninguém pediu ainda)
 
