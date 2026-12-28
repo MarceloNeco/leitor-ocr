@@ -1917,6 +1917,14 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
       nenhuma: le(cab + cli + conta({ servico: '7,50', pago: '104,50' }), cab + cli + conta({ servico: '1,80', pago: '184,50' })),
       naEntrega: le(cab + cli + conta({ pago: null, cobrar: '104,50' }), cab + cli + conta({ pago: null, cobrar: '104,50' })),
       semCabecalho: le(cli + conta(), cli + conta()),
+      // a leitura de perto do cabeçalho (o recorte do papel começa em 400 de altura; a foto está a 0,5 de escala)
+      faixas: (() => {
+        const F = Leitura.tipo('conta').faixa || (() => undefined);
+        const noPapel = (texto, conf, y) => Object.assign(lida(texto), { frame: { cx: 100, cy: 400, cw: 1000, ch: 2000, scale: 0.5 }, lines: texto.split('\n').map(t => ({ text: t, conf })),
+          words: [{ text: 'iFood', bbox: { x0: 200, y0: y, x1: 260, y1: y + 20 } }] });
+        return { semCabecalho: F([noPapel(cli + conta(), 90, 900)]), malLido: F([noPapel(cab + cli + conta(), 60, 40)]), bemLido: F([noPapel(cab + cli + conta(), 95, 40)]),
+          segunda: F([noPapel(cab + cli + conta(), 60, 40)], 1), mesa: F([noPapel('RESTAURANTE EXEMPLO\nCONFERENCIA DE CONTA\nMESA 03\nTOTAL R$ 100,00', 60, 40)]) };
+      })(),
       // um papel cheio de palavras de canhoto de cartão continua sendo pedido de entrega
       tipo: T.detectDocType([lida(cab + cli + conta() + '\nVIA CLIENTE\nCARTAO FINAL 1234\nCREDITO A VISTA\nAUT 123456 NSU 000123\nTERMINAL POS1234\nAPROVADO')]),
       // e a conta de mesa de sempre não muda
@@ -1931,6 +1939,12 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
     `pedido de entrega em que a soma não fecha e o valor pago foi lido de dois jeitos: campo vazio com os valores pagos como opção, nunca o "total do pedido": Valor=${r23.nenhuma.valor}, opções=${JSON.stringify(r23.nenhuma.opcoes)}`);
   check(/^CANTINA EXEMPLO/.test(r23.umaFecha.loja) && r23.semCabecalho.loja === '',
     `pedido de entrega: a loja é a linha abaixo do nome do aplicativo ("${r23.umaFecha.loja}"); sem o cabeçalho lido, o campo fica vazio, nunca com o nome do cliente ("${r23.semCabecalho.loja}")`);
+  const fx = r23.faixas, reg = f => (f && f.region) || {};
+  check(reg(fx.semCabecalho).cy === 0 && reg(fx.semCabecalho).ch >= 400 && reg(fx.semCabecalho).ch < 500 && fx.semCabecalho.neural === true
+    && reg(fx.malLido).cy === 400 && reg(fx.malLido).ch === 360 && fx.malLido.neural === true && fx.bemLido === null && fx.segunda === null && fx.mesa === null,
+    `pedido de entrega: sem o cabeçalho em nenhuma leitura, o leitor pede a faixa logo acima do recorte (de ${reg(fx.semCabecalho).cy} a ${reg(fx.semCabecalho).cy + reg(fx.semCabecalho).ch}); `
+    + `com a loja lida sem certeza, pede a faixa em volta do nome do aplicativo (de ${reg(fx.malLido).cy} a ${reg(fx.malLido).cy + reg(fx.malLido).ch}), pelo leitor neural; `
+    + `com a loja bem lida, uma vez já pedida ou em conta de mesa, não pede nada (${fx.bemLido}, ${fx.segunda}, ${fx.mesa})`);
   await page.close();
 
   check(external.size === 0, 'nenhum pedido para fora do app' + (external.size ? ': ' + [...external].join(', ') : ''));
