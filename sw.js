@@ -2,7 +2,7 @@
 // VERSAO precisa acompanhar APP_VERSION no app.js: é a mudança dela que
 // faz o navegador baixar a versão nova e jogar a antiga fora
 // (testes/medir.js e testes/offline.js avisam quando as duas diferem).
-const VERSAO = '0.9.16';
+const VERSAO = '0.9.17';
 // Todos os apps do solverone.com.br dividem o mesmo endereço e, por isso, as mesmas
 // cópias guardadas: o nome leva o app, e só as cópias deste app são apagadas.
 const PREFIXO = 'dgo-leitor-ocr-';
@@ -85,7 +85,8 @@ self.addEventListener('fetch', (e) => {
     const hit = await caches.match(req, { ignoreSearch: true });
     if (hit) return hit;
     const res = await fetch(req);
-    if (res.ok && pesado(req.url)) await (await caches.open(CACHE_PESADO)).put(req, res.clone());
+    // Guardar é um extra: sem espaço no aparelho, o arquivo segue para a página assim mesmo
+    if (res.ok && pesado(req.url)) await caches.open(CACHE_PESADO).then(c => c.put(req, res.clone())).catch(() => {});
     return res;
   })());
 });

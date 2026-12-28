@@ -875,27 +875,75 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   await page.waitForTimeout(800);
   const faixa = page.locator('.toast-msg', { hasText: 'Nova versão' });
   const naPrimeira = await faixa.count();
+  // A página conta as vezes em que uma versão nova assume (controllerchange)
+  await page.evaluate(() => { window.__trocas = 0; navigator.serviceWorker.addEventListener('controllerchange', () => { window.__trocas++; }); });
   const novaVersao = async () => {
     swNovo++;
+    const antes = await page.evaluate(() => window.__trocas);
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
-    return faixa.first().waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
+    return page.waitForFunction(n => window.__trocas > n, antes, { timeout: 60000 }).then(() => true).catch(() => false);
   };
-  // a versão nova chega no meio da leitura do exemplo: a faixa só depois que a leitura termina
-  await page.evaluate(() => navigator.serviceWorker.addEventListener('controllerchange', () => {
-    window.__lendo = document.getElementById('ocrProgressWrap').style.display === 'flex';
-  }));
+  // A versão nova chega no meio da leitura do exemplo: a faixa só depois que a leitura termina. A leitura fica
+  // parada num portão até a versão nova assumir. Sem o portão, a versão nova tinha de assumir enquanto o app
+  // baixava as partes pesadas pela primeira vez, e nessa hora o navegador às vezes adia a troca por mais de um
+  // minuto (medido: 3 falhas em 11 voltas com a máquina ocupada; o app se recupera sozinho na troca seguinte)
+  await page.evaluate(() => {
+    const ler = Leitura.ler, portao = new Promise(ok => { window.__soltar = ok; });
+    Leitura.ler = async (...a) => { await portao; return ler.apply(Leitura, a); };
+  });
   await page.click('#samplePosto');
-  const apareceu = await novaVersao();
-  const esperou = apareceu && await page.evaluate(() => window.__lendo === true && document.getElementById('fieldsEditorCard').style.display === 'flex');
+  const lendoTela = () => page.evaluate(() => document.getElementById('ocrProgressWrap').style.display === 'flex' && document.getElementById('fieldsEditorCard').style.display !== 'flex');
+  await page.waitForFunction(() => document.getElementById('ocrProgressWrap').style.display === 'flex', null, { timeout: 15000 }).catch(() => {});
+  const chegou = await lendoTela() && await novaVersao();
+  await page.waitForTimeout(500);
+  const semFaixaLendo = chegou && await lendoTela() && await faixa.count() === 0;
+  await page.evaluate(() => window.__soltar());
+  const apareceu = chegou && await faixa.first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+  const esperou = semFaixaLendo && apareceu && await page.evaluate(() => document.getElementById('fieldsEditorCard').style.display === 'flex');
   const fechou = apareceu && await faixa.getByRole('button', { name: 'Depois' }).tap({ timeout: 5000 })
     .then(() => faixa.first().waitFor({ state: 'detached', timeout: 5000 })).then(() => true).catch(() => false);
-  const apareceu2 = await novaVersao();
+  // sem leitura em andamento, a faixa aparece na hora
+  const apareceu2 = await novaVersao() && await faixa.first().waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
   await page.evaluate(() => { window.__antes = 1; });
   const recarregou = apareceu2 && await faixa.getByRole('button', { name: 'Atualizar' }).tap({ timeout: 5000 })
     .then(() => page.waitForFunction(() => !window.__antes, null, { timeout: 15000 })).then(() => true).catch(() => false);
-  check(naPrimeira === 0 && apareceu && esperou && fechou && recarregou,
-    `versão nova: sem faixa na primeira visita=${naPrimeira === 0}, faixa esperou a leitura terminar=${esperou}, "Depois" fechou=${fechou}, "Atualizar" recarregou=${recarregou}`);
+  check(naPrimeira === 0 && chegou && esperou && fechou && recarregou,
+    `versão nova: sem faixa na primeira visita=${naPrimeira === 0}, a versão nova assumiu no meio da leitura=${chegou}, sem faixa enquanto lia=${semFaixaLendo}, faixa quando a leitura terminou=${esperou}, "Depois" fechou=${fechou}, "Atualizar" recarregou=${recarregou}`);
   await tela.close();
+
+  // 10b. aparelho sem espaço: guardar as partes pesadas é um extra. Com internet, a foto é lida mesmo assim
+  // (a cópia que não cabia derrubava o próprio arquivo, e a leitura dava "Não consegui ler"); e "Guardar tudo"
+  // diz que faltou espaço, em vez de dizer que guardou ou de culpar a internet
+  const cheio = await browser.newContext();
+  await cheio.route(() => true, route => {
+    const url = route.request().url();
+    if (url.startsWith(base)) return route.continue();
+    external.add(url.split('?')[0]); return route.abort();
+  });
+  page = await cheio.newPage();
+  page.on('pageerror', e => logs.push('pageerror: ' + e.message));
+  await page.goto(base + 'index.html');
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 60000 });
+  await page.waitForTimeout(800);
+  // o básico já está guardado; daqui em diante não cabe mais nada (o limite passa a ser o que já está em uso)
+  const emUso = await page.evaluate(async () => (await navigator.storage.estimate()).usage);
+  await (await cheio.newCDPSession(page)).send('Storage.overrideQuotaForOrigin', { origin: new URL(base).origin, quotaSize: emUso });
+  await page.setInputFiles('#fileInputGallery', [viaAviso]);
+  await page.waitForSelector('#docTypeDialog[open]', { timeout: 60000 });
+  await page.click('#docTypeDialog button[data-tipo="cartao"]');
+  const semEspaco = await Promise.race([
+    page.waitForFunction(() => document.getElementById('fieldsEditorCard').style.display === 'flex', null, { timeout: 240000 }).then(() => fieldsOf(page)).then(f => f.Valor || '-'),
+    page.waitForSelector('.toast-msg.err', { timeout: 240000 }).then(e => e.textContent()).then(t => 'aviso de erro: ' + t.trim()),
+  ]).catch(() => 'nada em 4 minutos');
+  check(semEspaco === 'R$ 60,00', `aparelho sem espaço para guardar as partes pesadas: com internet, a foto é lida mesmo assim: ${semEspaco}`);
+  await page.click('.nav-tab-btn[data-tab="tab-settings"]');
+  await page.waitForSelector('#btnSaveAllOffline', { state: 'visible', timeout: 60000 });
+  await page.click('#btnSaveAllOffline');
+  const avisoGuardar = await page.locator('.toast-msg', { hasText: /guard|espaço/i }).first().textContent({ timeout: 180000 }).then(t => t.trim()).catch(() => 'nenhum aviso');
+  const guardadas = await page.$$eval('#offlineParts li', ls => ls.filter(l => l.textContent.includes('✅')).length);
+  check(/espaço/i.test(avisoGuardar) && !/Tudo guardado/i.test(avisoGuardar) && guardadas < 4,
+    `aparelho sem espaço: "Guardar tudo" diz que faltou espaço (${guardadas} de 4 partes guardadas): ${avisoGuardar}`);
+  await cheio.close();
 
   // 11. loja e produtos; prints com aviso repetido e o canhoto da mesma compra
   page = await open();
