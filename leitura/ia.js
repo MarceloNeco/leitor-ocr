@@ -260,6 +260,9 @@
     const prov = opcoes.provedor || provedorAtual();
     const pr = PROVEDORES[prov];
     if (!pr || !temChaveDe(prov)) throw falha('sem-chave');
+    // opcoes.papel (o papel da foto): a trava vale também aqui, antes de abrir o cofre e de qualquer pedido
+    const motivo = opcoes.papel && barrado(opcoes.papel, prov);
+    if (motivo) throw falha(motivo);
     if (navigator.onLine === false) throw falha('sem-internet');
     const chave = await lerChave(prov);
     if (!chave) throw falha('sem-chave');
@@ -323,6 +326,8 @@
     const prov = PROVEDORES[provedorAtual()] || {};
     const nome = prov.nome || 'a IA';
     switch (e && e.codigo) {
+      case 'saude': return 'Papel de saúde não vai para a IA gratuita: ela pode usar o que recebe para treinar. A leitura no aparelho continua valendo.';
+      case 'terceiros': return 'Este documento tem dados de outra pessoa (cliente, placa, cartão): a foto não vai para a IA.';
       case 'sem-chave': return 'Falta a chave da IA. Abra Ajustes → Ler com IA e cole uma.';
       case 'cofre-trancado': return 'O cofre das chaves está trancado, e sem o PIN a IA não usa a sua chave. Toque de novo e digite o PIN.';
       case 'cofre-falhou': return 'Não deu para usar o cofre das chaves neste navegador (ele pode estar sem espaço). Feche o app, abra de novo e tente outra vez.';
@@ -343,12 +348,29 @@
 
   // A pessoa precisa confirmar o envio? Sempre para saúde, documento pessoal e
   // rosto; para os outros, até ela pedir para não perguntar mais
-  const precisaPerguntar = tipo => { const p = L.tipo(tipo).privacidade; return p === 'saude' || p === 'pessoal' || p === 'biometrico' || ler(AVISADO, '') !== 'sim'; };
+  // (e sempre para o papel sem tipo na IA gratuita: pode ser um exame só com a imagem)
+  const precisaPerguntar = (tipo, prov) => { const p = L.tipo(tipo).privacidade; return p === 'saude' || p === 'pessoal' || p === 'biometrico' || (gratuita(prov) && L.tipo(tipo).id === 'livre') || ler(AVISADO, '') !== 'sim'; };
+
+  // Este papel pode ir para este provedor? '' = pode; 'terceiros' = tem dado de outra pessoa (não vai para
+  // IA nenhuma); 'saude' = é de saúde e a IA é a gratuita, que usa o que recebe para treinar e pede, nos
+  // termos dela, para não mandar dado sensível. O papel sem tipo é de saúde quando o texto lido tem duas
+  // palavras diferentes dessa família (com três ele já teria o tipo)
+  const gratuita = prov => !!(PROVEDORES[prov] && PROVEDORES[prov].gratis);
+  function barrado(papel, prov) {
+    const t = L.tipo(papel.tipo);
+    if (t.semIA) return 'terceiros';
+    if (!gratuita(prov)) return '';
+    if (t.privacidade === 'saude') return 'saude';
+    if (t.id !== 'livre') return '';
+    const texto = (papel.readings || []).map(r => r.text || '').join('\n').toUpperCase(), vistas = new Set();
+    L.catalogo.familia('saude').tipos.forEach(x => (texto.match(x.sinais) || []).forEach(s => vistas.add(s)));
+    return vistas.size > 1 ? 'saude' : '';
+  }
 
   L.ia = {
     provedores: () => ORDEM.map(p => ({ id: p, nome: PROVEDORES[p].nome, empresa: PROVEDORES[p].empresa, gratis: PROVEDORES[p].gratis, onde: PROVEDORES[p].onde, custo: PROVEDORES[p].custo, passos: PROVEDORES[p].passos, temChave: temChaveDe(p), copiaAberta: noCofre(p) && copiasAbertas(p) > 0, modelo: modelos()[p] || '' })),
     temChave: () => comChave().length > 0,
-    provedorAtual, usarPara, guardarChave, apagarChave, tirarCopiaAberta, lerFoto, aplicar, explicar, precisaPerguntar, entender, jpegDe,
+    provedorAtual, usarPara, guardarChave, apagarChave, tirarCopiaAberta, lerFoto, aplicar, explicar, precisaPerguntar, barrado, entender, jpegDe,
     naoPerguntarMais: () => gravar(AVISADO, 'sim'),
     sozinha: () => ler(SOZINHA, '') === 'sim',
     ligarSozinha: sim => gravar(SOZINHA, sim ? 'sim' : 'nao')

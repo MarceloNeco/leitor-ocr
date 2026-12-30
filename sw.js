@@ -46,6 +46,7 @@ const ARQUIVOS = [
   './leitura.js',
   './leitura/catalogo.js',
   './leitura/codigos.js',
+  './leitura/datas.js',
   './leitura/estabelecimentos.js',
   './leitura/foto.js',
   './leitura/ia.js',

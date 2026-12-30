@@ -753,11 +753,11 @@
     async function lerComIA(i, semPerguntar = false) {
       const p = papers[i];
       if (!p || !p.img) return;
-      if (Leitura.tipo(p.tipo).semIA) { showToast('Este documento tem dados de outra pessoa (cliente, placa, cartão): a foto não vai para a IA.', 'warn', 6000); return; }
-      const prov = Leitura.ia.provedorAtual();
+      const prov = Leitura.ia.provedorAtual(), barrado = Leitura.ia.barrado(p, prov);
+      if (barrado) { showToast(Leitura.ia.explicar({ codigo: barrado }), 'warn', 6000); return; }
       if (!prov) { showToast('Falta a chave da IA: Ajustes → Ler com IA.', 'warn', 6000); return; }
       const classe = Leitura.tipo(p.tipo).privacidade;
-      const perguntar = Leitura.ia.precisaPerguntar(p.tipo) && !(semPerguntar && (classe === 'financeiro' || classe === 'comum'));
+      const perguntar = Leitura.ia.precisaPerguntar(p.tipo, prov) && !(semPerguntar && (classe === 'financeiro' || classe === 'comum'));
       if (perguntar && !(await confirmarIA(p.tipo, prov))) return;
       stashEdits();
       const b = document.getElementById('btnLerIA');
@@ -765,7 +765,7 @@
       try {
         // numa foto com vários papéis, só o recorte deste papel vai para a IA
         const foto = p.box && p.fonte && p.fonte.img && Leitura.foto ? Leitura.foto.cropBox(p.fonte.img, p.box) : p.img;
-        const lido = await Leitura.ia.lerFoto(foto, { provedor: prov });
+        const lido = await Leitura.ia.lerFoto(foto, { provedor: prov, papel: p });
         const ia = Leitura.ia.aplicar(p, lido, p.edited);
         p.edited = null;
         if (i === currentPaper) showPaper(i);
@@ -785,7 +785,8 @@
       const t = Leitura.tipo(tipo), empresa = (Leitura.ia.provedores().find(x => x.id === prov) || {}).empresa || 'a empresa da IA';
       const sensivel = t.privacidade === 'saude' || t.privacidade === 'pessoal' || t.privacidade === 'biometrico';
       document.getElementById('iaDialogText').textContent = `A foto deste papel (${t.nome}) vai para ${empresa}, pela sua chave, para a IA ler. Só a foto vai: nada do histórico nem de outros papéis.`
-        + (sensivel ? ` Este documento é ${t.privacidade === 'saude' ? 'de saúde' : t.privacidade === 'pessoal' ? 'pessoal' : 'de uma pessoa (rosto)'}: pense duas vezes antes de mandar para fora do aparelho.` : '');
+        + (sensivel ? ` Este documento é ${t.privacidade === 'saude' ? 'de saúde' : t.privacidade === 'pessoal' ? 'pessoal' : 'de uma pessoa (rosto)'}: pense duas vezes antes de mandar para fora do aparelho.` : '')
+        + (t.id === 'livre' ? ' Se for exame, receita ou outro papel de saúde, não mande.' : '');
       document.getElementById('iaDialogLembrar').style.display = sensivel ? 'none' : 'flex';
       document.getElementById('chkIaNaoPerguntar').checked = false;
       return new Promise(ok => {
@@ -897,10 +898,27 @@
         fieldsListContainer.appendChild(ver);
       }
 
+      // As datas com o papel de cada uma (leitura/datas.js): só para ver, ao lado do campo "Data", que não muda
+      const datas = (result.datasComPapel || []).filter(d => d.papel);
+      if (datas.length) {
+        const lista = document.createElement('p');
+        lista.id = 'datasComPapel';
+        lista.className = 'fields-note';
+        lista.textContent = '📅 Datas no papel, a conferir: ' + datas.map(d => `${d.nome} ${d.data}`).join(' · ') + '.';
+        fieldsListContainer.appendChild(lista);
+      }
+
       // Read with AI (level C): photos only, only with a key; once read, the
       // amount it found is a one-tap suggestion, never filled in by itself
       const paper = papers[currentPaper];
-      if (paper && paper.img && Leitura.ia.temChave() && !result.ia && !Leitura.tipo(result.tipo).semIA) {
+      if (paper && paper.img && Leitura.ia.temChave() && !result.ia && Leitura.ia.barrado(paper, Leitura.ia.provedorAtual()) === 'saude') {
+        // papel de saúde e IA gratuita: em vez do botão, o motivo
+        const aviso = document.createElement('p');
+        aviso.id = 'avisoSaudeIA';
+        aviso.className = 'fields-note';
+        aviso.textContent = '🔒 ' + Leitura.ia.explicar({ codigo: 'saude' });
+        fieldsListContainer.appendChild(aviso);
+      } else if (paper && paper.img && Leitura.ia.temChave() && !result.ia && !Leitura.tipo(result.tipo).semIA) {
         const b = document.createElement('button');
         b.type = 'button';
         b.id = 'btnLerIA';

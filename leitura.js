@@ -271,6 +271,8 @@
     const leitor = L.leitores[L.tipo(papel.tipo).leitor];
     const lidos = leitor && leitor.itens ? leitor.itens(papel.readings, papel.tipo) : null;
     const r = lidos ? L.leitores.extrato.resultado(Object.assign({}, papel, { itens: lidos.itens }), base, lidos) : base;
+    // as datas com o papel de cada uma (leitura/datas.js), ao lado dos campos: nenhum campo muda
+    if (L.datas) r.datasComPapel = L.datas.daLeitura(papel.readings, papel.tipo);
     return papel.modelo ? comModelo(r, papel.modelo, papel.tipo) : r;
   };
 
