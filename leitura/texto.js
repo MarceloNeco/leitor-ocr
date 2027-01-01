@@ -457,14 +457,18 @@
     if (def.dataDaCompra) {
       const dataDe = p => (p.fields.find(x => x.key === 'Data') || {}).val, dm = v => v.slice(0, 6);
       const lidas = parsed.map(dataDe).filter(Boolean), vistas = parsed.flatMap(p => p.datas);
-      const relidas = datas.map(t => dataDe(parseDocument(t, tipo))).filter(Boolean);
+      const relidasP = datas.map(t => parseDocument(t, tipo)), relidas = relidasP.map(dataDe).filter(Boolean);
       const vezes = (lista, v) => lista.filter(x => dm(x) === dm(v)).length;
       const votos = lidas.length ? lidas.concat(relidas.filter(v => vezes(vistas, v))) : relidas.filter(v => vezes(relidas, v) >= 2);
       const f = fields.find(x => x.key === 'Data');
       let melhor = f ? f.val : null;
       votos.forEach(v => { if (!melhor || vezes(votos, v) > vezes(votos, melhor)) melhor = v; });
       if (melhor) {
-        melhor = dm(melhor) + Math.max(...[melhor].concat(vistas, relidas).filter(v => dm(v) === dm(melhor)).map(v => +v.slice(6)));
+        // ...mas o ano que alguma leitura leu como está no papel ganha do ano que anoDaCompra trocou pelo mais
+        // recente: a nota de dois anos atrás, com o ano mal lido numa das leituras, não vira nota deste ano
+        const mesmas = [melhor].concat(vistas, relidas).filter(v => dm(v) === dm(melhor));
+        const anosLidos = new Set(parsed.concat(relidasP).flatMap(p => p.anosLidos)), lidos = mesmas.filter(v => anosLidos.has(v));
+        melhor = dm(melhor) + Math.max(...(lidos.length ? lidos : mesmas).map(v => +v.slice(6)));
         if (f) f.val = melhor; else fields.push({ key: 'Data', val: melhor });
       }
     }
@@ -535,7 +539,7 @@
     const candidatos = def.vitais.includes('Valor') ? findMoney(lines, def, ignorados) : [];
 
     // 3. Data: dd/mm/aaaa ou dd/mm/aa, only real dates; the most repeated wins
-    const dates = {};
+    const dates = {}, anosLidos = new Set();   // anosLidos: as datas cujo ano é o que está escrito (anoDaCompra não trocou)
     const dateRe = /\b(\d{2})[\/\.-](\d{2})[\/\.-](\d{2,4})\b/g;
     // "05. 03. 2026" (ponto e espaço, como nos papéis de fora): a mesma data sem os espaços
     const textDatas = mesEmNumero(textUpper).replace(/\b(\d{2})\s?([\/.])\s?(\d{2})\s?\2\s?(\d{4})\b/g, '$1$2$3$2$4');
@@ -554,6 +558,7 @@
       else if (y < minYear || y > new Date().getFullYear() + 1) continue;
       if (!y) continue;
       const key = `${dm[1]}/${dm[2]}/${y}`;
+      if (y === +yr) anosLidos.add(key);
       const lineStart = textDatas.lastIndexOf('\n', dm.index) + 1;
       const line = textDatas.slice(lineStart, textDatas.indexOf('\n', dm.index) === -1 ? undefined : textDatas.indexOf('\n', dm.index));
       // a data de nascimento não é a data do papel: a que vem logo depois do rótulo ("Data de nascimento:",
@@ -618,7 +623,7 @@
       }
     });
 
-    return { fields: orderedResult, candidatos, ignorados: [...ignorados], datas: dateKeys };
+    return { fields: orderedResult, candidatos, ignorados: [...ignorados], datas: dateKeys, anosLidos: [...anosLidos] };
   }
 
   // Every money-looking number in the text, ranked. Lines that never hold
