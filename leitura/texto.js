@@ -149,12 +149,20 @@
   // Quantos sinais de um tipo o papel tem. O tipo pode dizer quais marcas são só dele ("proprios"): sem nenhuma
   // delas as palavras comuns ("rede", "serviço", "paciente", "agência") não contam, por mais que se repitam (o app
   // relê o mesmo papel de 2 a 6 vezes e soma tudo, e uma palavra comum repetida virava três sinais)
+  const igual = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
   const pontos = (text, t) => (t.proprios && text.search(t.proprios) < 0) ? 0 : (text.match(t.sinais) || []).length;
+  // A mesma marca própria em duas leituras do papel: a marca foi lida de verdade, não é engano de uma leitura
+  function proprioEmDuas(textos, t) {
+    const re = new RegExp(t.proprios.source, 'g'), vezes = {};
+    textos.forEach(x => new Set((x.match(re) || []).map(igual)).forEach(m => { vezes[m] = (vezes[m] || 0) + 1; }));
+    return Object.values(vezes).some(n => n >= 2);
+  }
   // Quantos sinais diferentes (a mesma palavra repetida é um só)
-  const distintos = (text, t) => new Set((text.match(t.sinais) || []).map(x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' '))).size;
+  const distintos = (text, t) => new Set((text.match(t.sinais) || []).map(igual)).size;
 
   function detectDocType(readings, grandes = []) {
-    const text = readings.map(r => r.text).join('\n').toUpperCase();
+    const textos = readings.map(r => String(r.text || '').toUpperCase());
+    const text = textos.join('\n');
     if (valorGrande(grandes, 3)) {
       const dinheiro = ['cartao', 'conta', 'nfce'].filter(k => L.leitores[k]);
       const sinais = dinheiro.map(k => pontos(text, L.leitores[k]));
@@ -199,8 +207,13 @@
     let outro = null, outroScore = 2;
     L.catalogo.comSinais().forEach(t => {
       const score = pontos(text, t);
-      if (score > outroScore && (curto || distintos(text, t) >= 2)) { outro = t; outroScore = score; }
+      if (score > outroScore && (curto || distintos(text, t) >= 2 || (t.basta && text.search(t.basta) >= 0))) { outro = t; outroScore = score; }
     });
+    // O papel que traz o próprio nome em sigla (IPTU, IPVA) em metade das leituras ou mais é esse papel, a menos que
+    // a marca do leitor de dinheiro também esteja em duas leituras: três letras de canhoto lidas por engano uma vez
+    // ("AID") num carnê de imposto cheio de "parcela" e "valor:" não fazem dele um canhoto
+    const nomeado = best !== 'livre' && L.catalogo.comSinais().find(t => t.basta && textos.filter(x => x.search(t.basta) >= 0).length >= Math.max(2, textos.length / 2));
+    if (nomeado && !(L.leitores[best].proprios && proprioEmDuas(textos, L.leitores[best]))) return nomeado.id;
     // The money readers come first, because they read the amount. Mas o tipo do catálogo que tem o dobro dos sinais,
     // de três jeitos diferentes, ganha deles: o exame e o manual que esbarram em duas ou três palavras de conta ou
     // de canhoto não são papel de dinheiro

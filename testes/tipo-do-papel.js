@@ -75,6 +75,8 @@ const CASOS = [
     [0, 1, 2, 3, 4].map(i => 'PREFEITURA DO MUNICÍPIO DE EXEMPLO\nIPTU 2026\nParcela 1 Vencimento 10/02/2026 Valor: 100,00\nParcela 2 Vencimento 10/03/2026 Valor: 100,00\n' +
       'Parcela 3 Vencimento 10/04/2026 Valor: 100,00\nParcela 4 Vencimento 10/05/2026 Valor: 100,00\nIPTU parcelado em 10 vezes. O IPTU pode ser pago na rede bancária.' +
       (i === 2 ? '\nAID 000' : ''))],
+  ['Canhoto de cartão do pagamento de um imposto continua canhoto (a marca dele está em todas as leituras)', 'cartao',
+    'VIA CLIENTE\nPAGAMENTO IPTU 2026\nCREDITO A VISTA\nVALOR: 100,00\nNSU 000000 AUT 000000', 3],
   ['Cartão de visita com site e e-mail não é print de tela (hoje falha: cai em print)', 'livre',
     'Fulano de Tal\nEngenheiro\nwww.exemplo.com.br\nfulano@exemplo.com.br\nhttps://exemplo.com.br\nTel (11) 0000-0000', 2],
   ['Print de tela continua print', 'print',

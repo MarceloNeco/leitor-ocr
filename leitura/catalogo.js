@@ -232,7 +232,15 @@
   const PROPRIOS = {
     transferencia: /\bPIX\b|COMPROVANTE DE TRANSA[CÇ][AÃ]O|TRANSFER[EÊ]NCIA (?:EFETUADA|REALIZADA|ENVIADA)|TIPO DE TRANSFER[EÊ]NCIA|CHAVE PIX|ID DA TRANSA[CÇ][AÃ]O|\bTED\b|QUEM RECEBEU|QUEM PAGOU|\bE2E\b|FAVORECIDO|RECEBEDOR/,
     extrato: /EXTRATO|SALDO (?:ANTERIOR|DO DIA|EM CONTA|(?:TOTAL )?DISPON)|LAN[CÇ]AMENTOS/,
+    // site e e-mail estão em qualquer papel timbrado; print de tela é o que traz os botões da tela
+    print: /SOLVERONE|BUSCAR|PESQUISAR|COMPARTILHAR|PATROCINADO|SAIBA MAIS|TOQUE (?:NA|NO|EM)/,
     'receita-medica': /USO (?:ORAL|CONT[IÍ]NUO|T[OÓ]PICO|INTERNO|EXTERNO)|POSOLOGIA|\bTOMAR\b|COMPRIMIDOS?|C[AÁ]PSULAS?|\bGOTAS\b|AO DIA|EM \d+ HORAS|A CADA \d+ ?H|MANIPULA|\d\s?(?:MG|MCG|ML)(?![\/A-Z])/
+  };
+
+  // A sigla que basta: num papel com bastante texto uma palavra só, repetida, não decide o tipo (detectDocType),
+  // mas "IPTU" ou "IPVA" em todas as páginas de um carnê é o próprio nome do papel
+  const BASTA = {
+    imposto: /\bIPVA\b|\bIPTU\b|\bIRPF\b|\bITBI\b|\bDARF\b/
   };
 
   // O título do papel. Quando nenhum outro tipo foi reconhecido, a folha que se diz receita continua receita, mesmo
@@ -249,6 +257,7 @@
     if (SINAIS[x.id]) x.sinais = SINAIS[x.id];
     if (PROPRIOS[x.id]) x.proprios = PROPRIOS[x.id];
     if (TITULOS[x.id]) x.titulo = TITULOS[x.id];
+    if (BASTA[x.id]) x.basta = BASTA[x.id];
     tipos[x.id] = x;
   }));
 
