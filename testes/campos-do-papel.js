@@ -31,6 +31,13 @@ const CUPOM_SERVICO = 'RESTAURANTE EXEMPLO\nCUPOM FISCAL\nPRATO DO DIA 1 UN X 50
 const duas = (tipo, t) => ler(tipo, t, t);
 const CUPOM = 'MERCADO EXEMPLO\nCUPOM FISCAL\nDESCRICAO QTD VALOR\nARROZ 5KG 1 25,00\nFEIJAO 1KG 1 10,00\nTOTAL R$ 35,00\n10/03/2026 12:30';
 
+// uma data de dois anos atrás (dia e mês de 60 dias atrás): o ano lido errado "vira" o ano mais recente, e não pode ganhar do ano lido certo
+const ANTIGA = (() => {
+  const d = new Date(Date.now() - 60 * 86400000), dd = String(d.getDate()).padStart(2, '0'), mm = String(d.getMonth() + 1).padStart(2, '0');
+  return { certa: `${dd}/${mm}/${d.getFullYear() - 2}`, malLida: `${dd}/${mm}/${d.getFullYear() + 48}`, recente: `${dd}/${mm}/${d.getFullYear()}` };
+})();
+const NOTA_ANTIGA = data => NOTA_SERVICO.replace('10/03/2026', data);
+
 const CASOS = [
   // ---- Valor: o rótulo do total no fim de uma linha e o número na linha de baixo
   ['Nota em folha: o total na linha de baixo vai para o campo quando duas leituras concordam (hoje falha: fica vazio)',
@@ -82,6 +89,12 @@ const CASOS = [
   // ---- Data
   ['Data com ponto e espaço ("05. 03. 2026") é aceita (hoje falha: fica vazia)',
     () => ler('livre', 'DECLARAÇÃO\nEmitida em 05. 03. 2026\nAssinatura', 'DECLARAÇÃO\nEmitida em 05. 03. 2026\nAssinatura'), r => r.data === '05/03/2026'],
+  ['Nota de dois anos atrás: o ano lido certo em duas leituras ganha do ano mal lido de outra (visto no lote de 01/01: mostrava o ano atual)',
+    () => ler('nfce', NOTA_ANTIGA(ANTIGA.certa), NOTA_ANTIGA(ANTIGA.malLida), NOTA_ANTIGA(ANTIGA.certa) + '\nObrigado'), r => r.data === ANTIGA.certa],
+  ['Nota de dois anos atrás com o ano lido certo numa leitura só e mal lido nas outras duas: vale o ano lido',
+    () => ler('nfce', NOTA_ANTIGA(ANTIGA.malLida), NOTA_ANTIGA(ANTIGA.certa), NOTA_ANTIGA(ANTIGA.malLida) + '\nObrigado'), r => r.data === ANTIGA.certa],
+  ['Ano mal lido em todas as leituras continua valendo o ano mais recente, como antes',
+    () => ler('nfce', NOTA_ANTIGA(ANTIGA.malLida), NOTA_ANTIGA(ANTIGA.malLida) + '\nObrigado'), r => r.data === ANTIGA.recente],
   ['A data de nascimento não é a data do papel: vale a de emissão (hoje falha: mostra a de nascimento)',
     () => ler('livre', 'FICHA\nData de nascimento: 12/05/1980\nData de emissão: 10/03/2026', 'FICHA\nData de nascimento: 12/05/1980\nData de emissão: 10/03/2026'), r => r.data === '10/03/2026'],
   ['Papel que só tem a data de nascimento fica sem data (hoje falha: mostra a de nascimento)',
