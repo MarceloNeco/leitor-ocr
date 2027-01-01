@@ -1,20 +1,20 @@
-// Testa, sem navegador, regras do valor e da data que dependem só do texto lido (lote de fotos de 31/12/2026 e
-// melhoria 6 do recado de 29/12/2026).
+// Testa, sem navegador, regras do valor, da data e do nome da loja que dependem só do texto lido (lotes de fotos de
+// 31/12/2026 e de 01/01/2027, e melhorias 2 e 6 do recado de 29/12/2026).
 //
-//   node testes/valor-e-data.js
+//   node testes/campos-do-papel.js
 //
 // Todos os textos são inventados. Cada caso monta as leituras do mesmo papel (o app lê o papel de 2 a 6 vezes, em
-// tamanhos e contrastes diferentes) e confere o que o app mostraria no campo Valor e no campo Data.
+// tamanhos e contrastes diferentes) e confere o que o app mostraria nos campos Valor, Data e Estabelecimento.
 'use strict';
 const motor = require('./motor-sem-navegador.js');
 const L = motor();
 
 // uma leitura do papel; "tamanho" diferente = leitura diferente (duas iguais contam como uma)
-const leitura = (text, size) => ({ text, conf: 90, rot: 0, bin: 0, size, words: text.split(/\s+/).map(t => ({ text: t, confidence: 90 })), lines: text.split('\n').map(t => ({ text: t })) });
+const leitura = (text, size) => ({ text, conf: 90, rot: 0, bin: 0, size, words: text.split(/\s+/).map(t => ({ text: t, confidence: 90 })), lines: text.split('\n').map(t => ({ text: t, conf: 90 })) });
 const ler = (tipo, ...textos) => {
   const r = L.texto.buildResult(textos.map((t, i) => leitura(t, i + 1)), tipo, [], 0, [], []);
   const campo = k => (r.fields.find(f => f.key === k) || {}).val || '';
-  return { valor: r.valor, opcoes: r.candidates || [], data: campo('Data'), status: r.status && r.status.text };
+  return { valor: r.valor, opcoes: r.candidates || [], data: campo('Data'), loja: campo('Estabelecimento'), status: r.status && r.status.text };
 };
 
 // a nota em folha (DANFE): os nomes das colunas numa linha, os valores na de baixo, com letras mal lidas
@@ -62,7 +62,19 @@ const CASOS = [
   ['Papel que só tem a data de nascimento fica sem data (hoje falha: mostra a de nascimento)',
     () => ler('livre', 'FICHA\nNome: Fulano de Tal\nNascimento: 12/05/1980', 'FICHA\nNome: Fulano de Tal\nNascimento: 12/05/1980'), r => r.data === ''],
   ['A data de um canhoto continua sendo lida',
-    () => ler('cartao', 'VIA CLIENTE\nVALOR: 35,00\n10/03/2026 12:30', 'VIA CLIENTE\nVALOR: 35,00\n10/03/2026 12:30'), r => r.data === '10/03/2026']
+    () => ler('cartao', 'VIA CLIENTE\nVALOR: 35,00\n10/03/2026 12:30', 'VIA CLIENTE\nVALOR: 35,00\n10/03/2026 12:30'), r => r.data === '10/03/2026'],
+
+  // ---- Nome da loja: o rótulo de um quadro do papel nunca é o nome (melhoria 2)
+  ['"Prestador de serviços" é o nome de um quadro da nota, não o da loja (hoje falha: vira o nome)',
+    () => ler('nfce', 'PRESTADOR DE SERVIÇOS\n0000 0000 0000\nVALOR TOTAL DO SERVIÇO = R$ 300,00', 'PRESTADOR DE SERVIÇOS\n0000 0000 0000\nVALOR TOTAL DO SERVIÇO = R$ 300,00'),
+    r => !/PRESTADOR/.test(r.loja)],
+  ['"Dados do pagador" não é o nome da loja (hoje falha: vira o nome)',
+    () => ler('boleto', 'DADOS DO PAGADOR\n0000 0000\nVALOR PAGO R$ 480,00', 'DADOS DO PAGADOR\n0000 0000\nVALOR PAGO R$ 480,00'), r => !/PAGADOR/.test(r.loja)],
+  ['O nome do programa da maquininha no rodapé não é o nome da loja (hoje falha: vira o nome)',
+    () => ler('cartao', 'VIA CLIENTE\nVALOR: 35,00\nSITEF FROM FISERV', 'VIA CLIENTE\nVALOR: 35,00\nSITEF FROM FISERV'), r => !/SITEF|FISERV/.test(r.loja)],
+  ['A loja lida no alto do papel continua sendo o nome',
+    () => ler('nfce', 'MERCADO EXEMPLO LTDA\nCNPJ 00.000.000/0001-00\nCUPOM FISCAL\nTOTAL R$ 35,00', 'MERCADO EXEMPLO LTDA\nCNPJ 00.000.000/0001-00\nCUPOM FISCAL\nTOTAL R$ 35,00'),
+    r => r.loja === 'MERCADO EXEMPLO LTDA']
 ];
 
 let falhas = 0, certos = 0;
