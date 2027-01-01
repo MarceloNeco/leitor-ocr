@@ -494,10 +494,12 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   const folhaBlocos = await mesa(folhaCheia('linear-gradient(190deg,#efeee9,#d2d1cb)', linhaFolha('LABORATORIO EXEMPLO', 'font:bold 30px Arial') + linhaFolha('Resultado de exame - emitido em 12/11/2026') + parFolha(5)
     + '<div style="height:230px"></div>' + parFolha(7) + '<div style="height:260px"></div><div style="width:520px">' + parFolha(6) + '</div><div style="height:120px"></div>' + linhaFolha('Documento de exemplo, sem valor.')), 'folha-blocos.png');
   // folha inteira com uma tabela de colunas estreitas e linhas coladas (teste 24): a medida da inclinação acha a folha deitada
+  // (com cinco linhas de texto corrido: sem elas a folha tem tão poucas palavras que o app procura a posição de qualquer jeito,
+  // e o teste não separa a folha lida em pé da lida de lado)
   const tabelaFolha = Array.from({ length: 44 }, (_, r) => `<div style="white-space:nowrap;font:bold 22px monospace;line-height:1;height:22px">`
     + Array.from({ length: 12 }, (_, c) => `<span style="display:inline-block;width:70px">${(r * 7 + c * 3) % 10}${(r + c) % 10}</span>`).join('') + '</div>').join('');
   const folhaTabela = await mesa(folhaCheia('linear-gradient(170deg,#ecebe6,#d6d5cf);overflow:hidden', linhaFolha('CLINICA EXEMPLO', 'font:bold 30px Arial') + linhaFolha('Avaliacao de exemplo - emitida em 14/11/2026')
-    + tarjaFolha('MEDIDAS POR SEGMENTO') + tabelaFolha + tarjaFolha('RESUMO') + linhaFolha('Documento de exemplo, sem valor.') + linhaFolha('RODAPE DA FOLHA EXEMPLO')), 'folha-tabela.png');
+    + parFolha(5) + tarjaFolha('MEDIDAS POR SEGMENTO') + tabelaFolha + tarjaFolha('RESUMO') + linhaFolha('Documento de exemplo, sem valor.') + linhaFolha('RODAPE DA FOLHA EXEMPLO')), 'folha-tabela.png');
   // três canhotos brancos numa mesa quase branca (teste 24): continuam três papéis
   const mesaBranca = await mesa(`<div style="width:1500px;height:2000px;background:#f2f2f2;position:relative;overflow:hidden">
     ${em(120, 150, 3, papelMesa(['PADARIA EXEMPLO', 'VIA CLIENTE', 'CREDITO A VISTA', 'VALOR R$ 37,50', 'MASTERCARD ****1234', '10/11/2026 08:15', 'AUT A1B2C3']))}
