@@ -263,8 +263,13 @@
     // a linha dos tributos também pelo número da lei (12.741) e por "Incid": no papel amassado a palavra "Trib" some;
     // "des... no cartão" é o desconto do cartão da loja com a palavra mal lida
     ignorar: /TRIB|12\.?741|\d41\s?\/\s?2012|LEI FED|INCID|DESCON|DES[CEO]\S{1,5}\s+(?:\S{1,2}\s+)?N[AO]\s+CART[AÃ]O|PROMO[CÇ][AÃ]O|UN\s?X|VL\.?\s?ITEM|UNIT|ITE[MN]S|QTD|TROCO|DINHEIRO|SUB-?\s?TOTAL|ECONOMIZOU|\bTAX\b|CHANGE|CASH|ACESS[OÓ]RIO|PRODUTOS|SERVI[CÇ]O|\bTX\b|TAXA|\(\s?[+-]\s?\)/,
-    // a linha do total da nota de serviço fala de "serviço" e não é a taxa de serviço do cupom: nunca é pulada
-    total: /VALOR (?:TOTAL )?D[OA]S? SERVI[CÇ]OS?\b|VALOR L[IÍ]QUIDO DA NOTA|VALOR TOTAL DA NOTA/,
+    // a linha "valor total do serviço" da nota de serviço fala de "serviço" e não é a taxa de serviço do cupom
+    // ("valor do serviço", "serviço 10%"): não é pulada. Com imposto retido, vale o valor líquido, que a nota
+    // traz em outra linha
+    total: (line, lines) => /VALOR TOTAL D[OA]S? SERVI[CÇ]OS?\b/.test(line) && !lines.some(l => /VALOR L[IÍ]QUIDO/.test(l)),
+    // o total da nota em folha (DANFE): o rótulo fecha a linha dos nomes das colunas e o número fica na de baixo
+    // ("VALONRTOTALDANOTA": a leitura cola e troca letras do rótulo)
+    embaixo: /V\w{3,6} ?TOTAL ?DA ?N[O0]\w{0,2}(?: ?\(? ?R\$ ?\)?)?[^A-Z0-9]*$/,
     // num cupom, "R$" sozinho não basta: o valor só vale numa linha de total, "a pagar" ou "pago" (a linha dos impostos também traz "R$")
     exigePalavra: true,
     exato, produtos: produtosDe
