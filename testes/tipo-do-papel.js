@@ -5,24 +5,7 @@
 // Todos os textos são inventados. Enquanto a melhoria não for feita, os casos marcados "hoje falha" ficam vermelhos:
 // o teste veio antes do código, de propósito.
 'use strict';
-const fs = require('fs'), path = require('path'), vm = require('vm');
-const RAIZ = path.join(__dirname, '..');
-
-function motor() {
-  const caixa = {
-    console, URL, TextDecoder, setTimeout, clearTimeout, AbortController,
-    navigator: { onLine: false },
-    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-    fetch: async () => { throw new Error('sem rede no teste'); },
-    document: { currentScript: { src: 'https://exemplo.invalid/leitura.js' }, addEventListener() {}, createElement: () => ({}) }
-  };
-  caixa.window = caixa;
-  vm.createContext(caixa);
-  const html = fs.readFileSync(path.join(RAIZ, 'index.html'), 'utf8');
-  [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]).filter(s => !/^(app|janela|cofre)\.js$/.test(s))
-    .forEach(s => vm.runInContext(fs.readFileSync(path.join(RAIZ, s), 'utf8'), caixa, { filename: s }));
-  return caixa.window.Leitura;
-}
+const motor = require('./motor-sem-navegador.js');
 
 const CASOS = [
   // [nome, tipo esperado, texto inventado]
