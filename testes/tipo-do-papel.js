@@ -70,6 +70,16 @@ const CASOS = [
   ['Pedaço de cupom só com a faixa dos tributos continua cupom fiscal', 'nfce',
     'R$ 2,10 TRIBUTOS TOTAIS INCIDENTES (LEI FEDERAL 12.741/2012)\nTRIBUTOS CF. LC 000/0000: R$ 0,50', 3],
 
+  // ---- Lote de fotos de 01/01/2027. Quando o texto é uma lista, cada item é uma leitura diferente do mesmo papel.
+  ['Carnê de imposto: a sigla de canhoto lida por engano numa leitura só não faz dele um canhoto (hoje falha: cai em cartão)', 'imposto',
+    [0, 1, 2, 3, 4].map(i => 'PREFEITURA DO MUNICÍPIO DE EXEMPLO\nIPTU 2026\nParcela 1 Vencimento 10/02/2026 Valor: 100,00\nParcela 2 Vencimento 10/03/2026 Valor: 100,00\n' +
+      'Parcela 3 Vencimento 10/04/2026 Valor: 100,00\nParcela 4 Vencimento 10/05/2026 Valor: 100,00\nIPTU parcelado em 10 vezes. O IPTU pode ser pago na rede bancária.' +
+      (i === 2 ? '\nAID 000' : ''))],
+  ['Cartão de visita com site e e-mail não é print de tela (hoje falha: cai em print)', 'livre',
+    'Fulano de Tal\nEngenheiro\nwww.exemplo.com.br\nfulano@exemplo.com.br\nhttps://exemplo.com.br\nTel (11) 0000-0000', 2],
+  ['Print de tela continua print', 'print',
+    'Pesquisar\nwww.exemplo.com.br\nSaiba mais\nCompartilhar\nPatrocinado', 2],
+
   // ---- Guardas: os papéis de dinheiro continuam no leitor de dinheiro
   ['Canhoto de cartão continua canhoto', 'cartao',
     'REDE\nVIA CLIENTE\nCRÉDITO À VISTA\nVISA\nVALOR: 35,00\nNSU 000000 AUT 000000\n10/03/2026 12:30', 3],
@@ -87,7 +97,7 @@ const CASOS = [
 const L = motor();
 let falhas = 0, certos = 0;
 CASOS.forEach(([nome, esperado, texto, vezes = 1]) => {
-  const veio = L.texto.detectDocType(Array.from({ length: vezes }, () => ({ text: texto })));
+  const veio = L.texto.detectDocType(Array.isArray(texto) ? texto.map(text => ({ text })) : Array.from({ length: vezes }, () => ({ text: texto })));
   if (veio === esperado) { certos++; console.log('  ✓ ' + nome); } else { falhas++; console.log(`  ✗ ${nome} — esperado ${esperado}, veio ${veio}`); }
 });
 console.log(falhas ? `\n${falhas} falha(s), ${certos} certo(s)` : `\nOK: ${certos} conferências`);
