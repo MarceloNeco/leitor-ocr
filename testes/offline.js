@@ -138,15 +138,19 @@
 //    a permissão de WebAssembly do cabeçalho, a foto é lida assim mesmo; o
 //    arquitetura.json passa no conferidor da plataforma e o código bate com ele.
 // 24. Folha que ocupa a imagem inteira (página escaneada ou fotografada de perto,
-//    sem mesa em volta): as faixas escuras de lado a lado e os espaços em branco
-//    entre os blocos de texto não viram "vários papéis". É um papel só, do tamanho
-//    da imagem: o app não pergunta "ler separados?" e lê a folha inteira, do
-//    cabeçalho ao rodapé. Três canhotos brancos numa mesa quase branca continuam
-//    sendo três papéis. E o recorte de um papel nunca passa de 4096 pontos de lado
-//    (uma tela maior que isso falha em celular). A folha inteira é lida como a foto
-//    inteira que ela é: numa folha com uma tabela de colunas estreitas, em que a
-//    medida da inclinação se engana (acha a folha deitada), a leitura começa em pé,
-//    sem procurar a posição.
+//    sem mesa em volta). O achador de papéis nunca junta pedaços sozinho: numa
+//    foto de vários canhotos que, juntos, ocupam a imagem (de perto numa mesa
+//    escura; encostados, ou cortados pela borda, numa mesa clara), juntar faria
+//    uma compra sumir. Ele continua devolvendo os pedaços (o app pergunta, e
+//    Leitura.lerVarios lê cada um) e, quando a foto parece uma folha só, entrega
+//    junto a caixa da imagem inteira (`folha`). Quando a pessoa responde "É um
+//    papel só", o app lê por essa caixa: a folha inteira, do cabeçalho ao rodapé,
+//    sem o recorte do papel. Três canhotos brancos numa mesa quase branca são
+//    três papéis, sem `folha`. O recorte de um papel nunca passa de 4096 pontos de
+//    lado (uma tela maior que isso falha em celular). A folha inteira é lida como
+//    a foto inteira que ela é: numa folha com uma tabela de colunas estreitas, em
+//    que a medida da inclinação se engana (acha a folha deitada), a leitura começa
+//    em pé, sem procurar a posição.
 // Também avisa se a versão do sw.js não bate com a do app.js.
 
 const fs = require('fs');
@@ -505,6 +509,20 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
     ${em(120, 150, 3, papelMesa(['PADARIA EXEMPLO', 'VIA CLIENTE', 'CREDITO A VISTA', 'VALOR R$ 37,50', 'MASTERCARD ****1234', '10/11/2026 08:15', 'AUT A1B2C3']))}
     ${em(850, 260, -5, papelMesa(['FARMACIA FICTICIA', 'VIA CLIENTE', 'DEBITO A VISTA', 'VALOR R$ 89,90', 'ELO ****5678', '12/11/2026 11:05', 'AUT Q1W2E3']))}
     ${em(420, 1100, 25, papelMesa(['POSTO EXEMPLO LTDA', 'VIA CLIENTE (1)', 'CREDITO A VISTA', 'VALOR R$ 57,34', 'VISA ****4321', '06/10/2026 18:45', 'AUT: K7M2PX'], 500))}</div>`, 'mesa-branca.png');
+  // vários canhotos que, juntos, ocupam a foto (teste 24; achado da revisão independente da 0.9.20): são papéis separados.
+  // De perto numa mesa escura (cortados em cima e embaixo pelo enquadramento); numa mesa clara, encostados um no outro
+  // (longe da borda), um cortado pela borda, e os dois cortados pela borda
+  const rodapeCanhoto = ['', 'CNPJ 00.000.000/0001-00', 'TERMINAL 00012345', 'DOC 000123 NSU 004213', '', 'OBRIGADO PELA PREFERENCIA', 'VOLTE SEMPRE', 'GUARDE ESTE COMPROVANTE'];
+  const canhotoAlto = (x, y, larg, alt, linhas, fonte, folga) => `<div style="position:absolute;left:${x}px;top:${y}px;width:${larg}px;height:${alt}px;background:#fff;overflow:hidden;box-sizing:border-box;`
+    + `padding:${folga};font:bold ${fonte}px monospace;color:#111;line-height:1.6">${linhas.join('<br>')}</div>`;
+  const canhotoPertoA = ['PADARIA EXEMPLO LTDA', 'RUA EXEMPLO 100', 'VIA CLIENTE', 'DEBITO A VISTA', 'MASTERCARD ****1234', 'VALOR R$ 35,00', '10/12/2026 12:30', 'AUT A1B2C3'];
+  const canhotoPertoB = ['FARMACIA FICTICIA ME', 'AV EXEMPLO 200', 'VIA CLIENTE', 'CREDITO A VISTA', 'ELO ****5678', 'VALOR R$ 89,90', '11/12/2026 09:05', 'AUT Q1W2E3'];
+  const doisDePerto = await mesa(`<div style="width:1000px;height:1000px;background:#4a3a2c;position:relative;overflow:hidden">${canhotoAlto(8, -20, 470, 1040, canhotoPertoA.concat(rodapeCanhoto), 20, '70px 36px')}`
+    + `${canhotoAlto(522, -20, 470, 1040, canhotoPertoB.concat(rodapeCanhoto), 20, '70px 36px')}</div>`, 'dois-de-perto.png');
+  const fundoClaro = inner => `<div style="width:1400px;height:1400px;background:linear-gradient(160deg,#e6e3dc,#dedad2);position:relative;overflow:hidden">${inner}</div>`;
+  const claraEncostados = await mesa(fundoClaro(canhotoAlto(230, 250, 470, 900, canhotoPertoA, 26, '120px 60px') + canhotoAlto(700, 250, 470, 620, canhotoPertoB, 26, '120px 60px')), 'clara-encostados.png');
+  const claraNaBorda = await mesa(fundoClaro(canhotoAlto(120, -60, 470, 900, canhotoPertoA, 26, '120px 60px') + canhotoAlto(800, 330, 470, 900, canhotoPertoB, 26, '120px 60px')), 'clara-na-borda.png');
+  const claraDuasNaBorda = await mesa(fundoClaro(canhotoAlto(120, -60, 470, 900, canhotoPertoA, 26, '120px 60px') + canhotoAlto(800, 560, 470, 900, canhotoPertoB, 26, '120px 60px')), 'clara-duas-na-borda.png');
   const printUm = await shot(`<div style="width:520px;padding:24px;border-radius:18px;background:#fff;font:22px Arial;color:#111;line-height:1.4"><b>Banco Exemplo</b> · agora<br>`
     + '<b>Compra aprovada</b><br>Compra de R$ 37,50 aprovada em PADARIA EXEMPLO em 12/10, às 13h25. Cartão final 0001.</div>', 'print.png');
   // lojas de mentira "na Receita": com nome fantasia, sem nome fantasia, com atividade fora da tabela de categorias, e uma para a chave desligada
@@ -2034,45 +2052,62 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
     + `recibo de balcão com "total do pedido" e "pagamento via PIX" continua lido como sempre (Valor=${r23.balcao.valor}, loja "${r23.balcao.loja}")`);
   await page.close();
 
-  // 24. Folha que ocupa a imagem inteira: um papel só, do tamanho da imagem, sem pergunta e lido do cabeçalho ao rodapé
+  // 24. Folha que ocupa a imagem inteira: o achador não junta pedaços sozinho (vários canhotos que ocupam a foto continuam
+  // separados); entrega os pedaços e, junto, a caixa da imagem inteira; com "É um papel só", a folha é lida inteira
   page = await open();
-  const inteiras = async arquivo => page.evaluate(async b64 => {
+  const papeisDe = async arquivo => page.evaluate(async b64 => {
     const img = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.src = 'data:image/png;base64,' + b64; });
-    return (await Leitura.acharPapeis(img)).map(b => ({ sozinho: !!b.sozinho, inteira: b.cx === 0 && b.cy === 0 && b.cw === img.naturalWidth && b.ch === img.naturalHeight }));
+    const c = await Leitura.acharPapeis(img), f = c.folha;
+    return { n: c.length, sozinho: c.some(b => b.sozinho), inteira: c.some(b => b.inteira),
+      folha: !!(f && f.inteira && f.sozinho && f.cx === 0 && f.cy === 0 && f.cw === img.naturalWidth && f.ch === img.naturalHeight) };
   }, fs.readFileSync(arquivo).toString('base64'));
-  const cxFaixas = await inteiras(folhaFaixas), cxBlocos = await inteiras(folhaBlocos), cxBranca = await inteiras(mesaBranca);
-  const umaInteira = c => c.length === 1 && c[0].sozinho && c[0].inteira;
-  check(umaInteira(cxFaixas) && umaInteira(cxBlocos),
-    `folha que ocupa a imagem inteira: com faixas escuras de lado a lado, ${cxFaixas.length} papel(éis)${umaInteira(cxFaixas) ? ', do tamanho da imagem' : ''}; `
-    + `com blocos de texto separados por espaços em branco, ${cxBlocos.length} papel(éis)${umaInteira(cxBlocos) ? ', do tamanho da imagem' : ''}`);
-  check(cxBranca.length === 3 && !cxBranca.some(c => c.sozinho), `três canhotos brancos numa mesa quase branca continuam sendo três papéis: ${cxBranca.length}`);
+  const cxPerto = await papeisDe(doisDePerto), cxEncostados = await papeisDe(claraEncostados), cxNaBorda = await papeisDe(claraNaBorda), cxDuasNaBorda = await papeisDe(claraDuasNaBorda);
+  const separados = c => c.n === 2 && !c.sozinho && !c.inteira;
+  check(separados(cxPerto) && separados(cxEncostados) && separados(cxNaBorda) && separados(cxDuasNaBorda),
+    `vários canhotos que juntos ocupam a foto continuam papéis separados: dois de perto numa mesa escura, ${cxPerto.n}; numa mesa clara, dois encostados, ${cxEncostados.n}; `
+    + `um cortado pela borda e um solto, ${cxNaBorda.n}; os dois cortados pela borda, ${cxDuasNaBorda.n}`);
+  const variosPerto = await page.evaluate(async b64 => {
+    const blob = new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'image/png' });
+    return (await Leitura.lerVarios(new File([blob], 'perto.png', { type: 'image/png' }))).map(v => [v.papel, v.valor, v.opcoes]);
+  }, fs.readFileSync(doisDePerto).toString('base64'));
+  // cada canhoto é um item; o valor de um nunca aparece no outro (na dúvida, vazio com a opção)
+  const doPapel = (n, valor) => variosPerto.filter(v => v[0] === n).every(v => v[1] === valor || (v[1] === null && v[2].every(o => o === valor)));
+  check(variosPerto.length === 2 && doPapel(1, 35) && doPapel(2, 89.9) && variosPerto.some(v => v[1] !== null),
+    `dois canhotos de perto em Leitura.lerVarios: ${variosPerto.length} itens, cada um com o valor dele (35 e 89,90) ou vazio, nunca o do outro (${JSON.stringify(variosPerto)})`);
+  const cxFaixas = await papeisDe(folhaFaixas), cxBlocos = await papeisDe(folhaBlocos), cxBranca = await papeisDe(mesaBranca);
+  const pedacosEFolha = c => c.n >= 2 && !c.sozinho && !c.inteira && c.folha;
+  check(pedacosEFolha(cxFaixas) && pedacosEFolha(cxBlocos),
+    `folha que ocupa a imagem inteira: o achador devolve os pedaços e, junto, a caixa da imagem inteira; com faixas escuras de lado a lado, ${cxFaixas.n} pedaços${cxFaixas.folha ? ' e a folha' : ''}; `
+    + `com blocos de texto separados por espaços em branco, ${cxBlocos.n} pedaços${cxBlocos.folha ? ' e a folha' : ''}`);
+  check(cxBranca.n === 3 && !cxBranca.sozinho && !cxBranca.folha, `três canhotos brancos numa mesa quase branca são três papéis, sem a caixa da folha: ${cxBranca.n}${cxBranca.folha ? ' (com a folha)' : ''}`);
   await page.evaluate(() => {
     window.__perguntou = 0; const d = document.getElementById('papersDialog');
     new MutationObserver(() => { if (d.open) window.__perguntou++; }).observe(d, { attributes: true, attributeFilter: ['open'] });
   });
-  const fo = await send(page, [folhaFaixas], 'auto');
-  const iFolha = await page.evaluate(() => ({ perguntou: window.__perguntou, papeis: papers.length, texto: papers.map(p => p.readings.map(r => r.text).join('\n')).join('\n').toUpperCase() }));
-  check(iFolha.perguntou === 0 && iFolha.papeis === 1 && fo.tabs.length <= 1 && iFolha.texto.includes('PREFEITURA EXEMPLO') && iFolha.texto.includes('RODAPE DA FOLHA'),
-    `folha inteira no app: sem perguntar "ler separados?" (${iFolha.perguntou} perguntas), ${iFolha.papeis} papel, lida do cabeçalho (${iFolha.texto.includes('PREFEITURA EXEMPLO')}) `
-    + `ao rodapé (${iFolha.texto.includes('RODAPE DA FOLHA')}); Valor=${fo.values[0] || '-'}`);
+  const fo = await send(page, [folhaFaixas], 'auto');   // o teste responde "É um papel só"
+  const iFolha = await page.evaluate(() => ({ perguntou: window.__perguntou, papeis: papers.length, inteira: !!(papers[0].box && papers[0].box.inteira),
+    texto: papers.map(p => p.readings.map(r => r.text).join('\n')).join('\n').toUpperCase() }));
+  check(iFolha.perguntou === 1 && iFolha.papeis === 1 && iFolha.inteira && fo.tabs.length <= 1 && iFolha.texto.includes('PREFEITURA EXEMPLO') && iFolha.texto.includes('RODAPE DA FOLHA'),
+    `folha inteira no app: pergunta "ler separados?" (${iFolha.perguntou} vez) e, com "É um papel só", ${iFolha.papeis} papel lido pela imagem inteira (${iFolha.inteira}), `
+    + `do cabeçalho (${iFolha.texto.includes('PREFEITURA EXEMPLO')}) ao rodapé (${iFolha.texto.includes('RODAPE DA FOLHA')}); Valor=${fo.values[0] || '-'}`);
   await page.close();
   page = await open();
   await page.evaluate(() => {
     window.__procurou = 0; const s = document.getElementById('ocrStatusText');
     new MutationObserver(() => { if (/Procurando a posição/.test(s.textContent)) window.__procurou++; }).observe(s, { childList: true, characterData: true, subtree: true });
   });
-  const cxTabela = await inteiras(folhaTabela);
+  const cxTabela = await papeisDe(folhaTabela);
   const medidaTabela = await page.evaluate(async b64 => {
     const img = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.src = 'data:image/png;base64,' + b64; });
     return Leitura.foto.anguloLinhas(Leitura.foto.cropPaper(img)).a;
   }, fs.readFileSync(folhaTabela).toString('base64'));
-  await send(page, [folhaTabela], 'auto');
-  const iTabela = await page.evaluate(() => ({ procurou: window.__procurou, papeis: papers.length, posicoes: papers[0].readings.map(r => Math.round(r.rot)),
+  await send(page, [folhaTabela], 'auto');   // o teste responde "É um papel só"
+  const iTabela = await page.evaluate(() => ({ procurou: window.__procurou, papeis: papers.length, inteira: !!(papers[0].box && papers[0].box.inteira), posicoes: papers[0].readings.map(r => Math.round(r.rot)),
     texto: papers.map(p => p.readings.map(r => r.text).join('\n')).join('\n').toUpperCase() }));
-  check(umaInteira(cxTabela) && Math.abs(medidaTabela) > 45 && iTabela.papeis === 1 && iTabela.procurou === 0 && iTabela.posicoes.every(r => Math.abs(r) < 6)
+  check(pedacosEFolha(cxTabela) && Math.abs(medidaTabela) > 45 && iTabela.papeis === 1 && iTabela.inteira && iTabela.procurou === 0 && iTabela.posicoes.every(r => Math.abs(r) < 6)
     && iTabela.texto.includes('CLINICA EXEMPLO') && iTabela.texto.includes('RODAPE DA FOLHA'),
-    `folha inteira com tabela de colunas estreitas (a medida da inclinação dá ${medidaTabela} graus, enganada): lida em pé desde a primeira leitura (posições ${JSON.stringify(iTabela.posicoes)}), `
-    + `sem procurar a posição (${iTabela.procurou} vezes), do cabeçalho (${iTabela.texto.includes('CLINICA EXEMPLO')}) ao rodapé (${iTabela.texto.includes('RODAPE DA FOLHA')})`);
+    `folha inteira com tabela de colunas estreitas (a medida da inclinação dá ${medidaTabela} graus, enganada), com "É um papel só": lida pela imagem inteira (${iTabela.inteira}), em pé desde a primeira leitura `
+    + `(posições ${JSON.stringify(iTabela.posicoes)}), sem procurar a posição (${iTabela.procurou} vezes), do cabeçalho (${iTabela.texto.includes('CLINICA EXEMPLO')}) ao rodapé (${iTabela.texto.includes('RODAPE DA FOLHA')})`);
   const ladoRecorte = await page.evaluate(() => {
     const c = document.createElement('canvas'); c.width = 5000; c.height = 7000;
     const r = Leitura.foto.cropBox(c, { cx: 0, cy: 0, cw: 5000, ch: 7000 }), p = Leitura.foto.cropBox(c, { cx: 100, cy: 100, cw: 2000, ch: 3000 });
