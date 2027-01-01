@@ -517,11 +517,13 @@
     });
     out.sort((a, b) => (Math.abs(a.cy - b.cy) < 0.15 * h0 ? a.cx - b.cx : a.cy - b.cy));
     // A folha ocupa a imagem inteira (página escaneada, ou fotografada de perto, sem mesa em volta): as
-    // faixas impressas e os espaços em branco dela não são bordas de papéis. É um papel só, do tamanho
-    // da imagem (não pergunta "ler separados?" e nada dela fica fora da leitura). Vale quando a borda da
-    // imagem é do mesmo papel que fica debaixo do texto em três lados ou mais, e menos de dois dos blocos
-    // claros com texto estão soltos dentro da foto: papéis inteiros numa mesa clara ficam soltos, e
-    // continuam separados
+    // faixas impressas e os espaços em branco dela não são bordas de papéis. A foto parece uma folha só
+    // quando a borda da imagem é do mesmo papel que fica debaixo do texto em três lados ou mais, e menos
+    // de dois dos blocos claros com texto estão soltos dentro da foto (papéis inteiros numa mesa clara
+    // ficam soltos). Mas vários canhotos que, juntos, ocupam a foto (de perto, cortados pelo
+    // enquadramento, ou encostados numa mesa clara) dão as mesmas medidas, e juntá-los faria uma compra
+    // sumir: o achador nunca junta sozinho. Devolve os pedaços, como sempre, e entrega junto (folha) a
+    // caixa da imagem inteira: quem responde "é um papel só" lê a folha por ela, sem o recorte do papel
     const folhaAteABorda = () => {
       const med = v => v.sort((p, q) => p - q)[v.length >> 1] || 0;
       const papel = [];   // o ponto mais claro de cada célula com texto: o papel entre as letras
@@ -542,7 +544,7 @@
       const nivel = 0.8 * med(papel);
       return papel.length > 0 && lados.filter(l => med(l) >= nivel).length >= 3;
     };
-    if (out.length >= 2 && soltos < 2 && folhaAteABorda()) return [{ cx: 0, cy: 0, cw: w0, ch: h0, sozinho: true, inteira: true }];
+    if (out.length >= 2 && soltos < 2 && folhaAteABorda()) out.folha = { cx: 0, cy: 0, cw: w0, ch: h0, sozinho: true, inteira: true };
     // Um papel grande e, só na borda da foto, pedaços de outros papéis cortados pelo enquadramento:
     // é a foto de um papel só (não pergunta "ler separados?" nem lê os pedaços); o papel é lido pelo
     // recorte dele ("sozinho"), como era quando a pessoa respondia "ler separados"

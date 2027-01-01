@@ -10,6 +10,7 @@
    A tela do app só fala com estas funções:
      const { fontes, recusados } = await Leitura.abrir(arquivos, aviso, pedirSenha);  // fotos, PDF (com senha também), TXT, CSV, OFX, XLSX, DOCX
      const caixas = await Leitura.acharPapeis(fonte.img);           // vários papéis na mesma foto
+                                                                    // (caixas.folha: a imagem inteira, quando a foto parece uma folha só)
      const papeis = await Leitura.ler(fontes, { tipo: 'auto' });    // um papel por documento, com .result
      Leitura.relacionar(papeis);                                    // mesma compra, pagamento dividido
    Como usar em outro app: ARQUITETURA.md.
