@@ -25,6 +25,9 @@ const NOTA = total => 'DANFE\nDocumento Auxiliar da Nota Fiscal Eletrônica\nCHA
 const NOTA_RUIM = NOTA('1.234.56').replace('VALOR TOTAL DO IPI VALOR TOTAL DA NOTA', 'VALOR TOTAL DO IPE VALOR TOTAL DA NOEA');
 const RECIBO_BOLETO = 'Comprovante de pagamento de boleto\nDados da conta debitada / Pagador final\nAgência 0001 Conta 12345-6\nValor do boleto (R$):\n480,00\n' +
   'Pagador: CPF/CNPJ do pagador: (=) Valor do pagamento (R$):\nCondomínio Exemplo 00.000.000/0001-00 480,00\nData de pagamento:\n09/03/2026';
+const NOTA_SERVICO = 'PREFEITURA DO MUNICÍPIO DE EXEMPLO\nNOTA FISCAL DE SERVIÇOS ELETRÔNICA - NFS-e\nPRESTADOR DE SERVIÇOS\nEmpresa Exemplo Ltda\n' +
+  'DISCRIMINAÇÃO DOS SERVIÇOS\nManutenção mensal\nVALOR TOTAL DO SERVIÇO = R$ 300,00\nISS retido R$ 6,00\nData de emissão 10/03/2026';
+const CUPOM_SERVICO = 'RESTAURANTE EXEMPLO\nCUPOM FISCAL\nPRATO DO DIA 1 UN X 50,00 50,00\nSERVIÇO 10% R$ 5,00\nVALOR A PAGAR R$ 55,00\n10/03/2026 12:30';
 const CUPOM = 'MERCADO EXEMPLO\nCUPOM FISCAL\nDESCRICAO QTD VALOR\nARROZ 5KG 1 25,00\nFEIJAO 1KG 1 10,00\nTOTAL R$ 35,00\n10/03/2026 12:30';
 
 const CASOS = [
@@ -37,6 +40,10 @@ const CASOS = [
     () => ler('nfce', NOTA('1.234,56'), NOTA('234,56')), r => r.valor === null],
   ['Comprovante de pagamento de boleto: "valor do pagamento" numa linha e o número na de baixo (hoje falha: fica vazio)',
     () => ler('boleto', RECIBO_BOLETO, RECIBO_BOLETO), r => r.valor === 480],
+  ['Nota de serviço da prefeitura: "valor total do serviço" é o valor (hoje falha: a linha com "serviço" é pulada)',
+    () => ler('nfce', NOTA_SERVICO, NOTA_SERVICO), r => r.valor === 300],
+  ['Cupom de restaurante: a linha da taxa de serviço continua fora, vale o "a pagar"',
+    () => ler('nfce', CUPOM_SERVICO, CUPOM_SERVICO), r => r.valor === 55],
   ['Cupom: o cabeçalho "VALOR" da lista de itens não faz do primeiro item o valor',
     () => ler('nfce', CUPOM, CUPOM), r => r.valor === 35],
 

@@ -280,6 +280,9 @@
   // Two amounts that differ in a single digit (108,42 and 108,47): the
   // engine's usual slip (2/7, 0/8, 3/8...), not two different amounts
   const umDigito = (a, b) => { const x = a.toFixed(2), y = b.toFixed(2); return x.length === y.length && [...x].filter((c, i) => c !== y[i]).length === 1; };
+  // O mesmo valor com um milhar na frente (234,56 e 1.234,56): a leitura que perde o ponto do milhar perde junto o
+  // que vem antes dele, e duas leituras podem perder igual. Outra leitura com o milhar põe o valor em dúvida
+  const comMilhar = (maior, menor) => maior >= 1000 && maior > menor && maior.toFixed(2).endsWith(menor.toFixed(2)) && maior.toFixed(2).length - menor.toFixed(2).length <= 3;
 
   function decidirValor(readings, tipo, grandes = []) {
     const regular = agreedValue(readings, tipo);
@@ -295,7 +298,7 @@
     const nCands = neural ? parseDocument(neural.text, tipo).candidatos.map(c => c.num) : [];
     const nBest = nCands.length ? nCands[0] : null;
     const rivais = regular === null || readings[0].exato ? []
-      : [...new Set(readings.flatMap(r => parseDocument(r.text, tipo).candidatos.map(c => c.num)))].filter(n => umDigito(n, regular))
+      : [...new Set(readings.flatMap(r => parseDocument(r.text, tipo).candidatos.map(c => c.num)))].filter(n => umDigito(n, regular) || comMilhar(n, regular))
         .filter(n => regular !== nBest || nCands.includes(n));
     if (rivais.length) return { valor: null, fonte: null, opcoes: [regular].concat(rivais) };
     if (regular !== null) return { valor: regular, fonte: 'leituras' };
@@ -510,7 +513,8 @@
     // 3. Data: dd/mm/aaaa ou dd/mm/aa, only real dates; the most repeated wins
     const dates = {};
     const dateRe = /\b(\d{2})[\/\.-](\d{2})[\/\.-](\d{2,4})\b/g;
-    const textDatas = mesEmNumero(textUpper);
+    // "05. 03. 2026" (ponto e espaço, como nos papéis de fora): a mesma data sem os espaços
+    const textDatas = mesEmNumero(textUpper).replace(/\b(\d{2})\s?([\/.])\s?(\d{2})\s?\2\s?(\d{4})\b/g, '$1$2$3$2$4');
     let dm;
     while ((dm = dateRe.exec(textDatas)) !== null) {
       let yr = dm[3];
@@ -528,6 +532,9 @@
       const key = `${dm[1]}/${dm[2]}/${y}`;
       const lineStart = textDatas.lastIndexOf('\n', dm.index) + 1;
       const line = textDatas.slice(lineStart, textDatas.indexOf('\n', dm.index) === -1 ? undefined : textDatas.indexOf('\n', dm.index));
+      // a data de nascimento não é a data do papel (na linha do rótulo, ou sozinha na linha de baixo dele)
+      const acima = textDatas.slice(textDatas.lastIndexOf('\n', lineStart - 2) + 1, Math.max(0, lineStart - 1));
+      if (/NASC/.test(line) || (/NASC\w*\W*$/.test(acima) && /^\W*$/.test(line.slice(0, dm.index - lineStart)))) continue;
       dates[key] = (dates[key] || 0) + (/EMISS|\bDATA\b|COMPRA|VENDA|PAGAMENTO/.test(line) ? 2 : 1);
     }
     const dateKeys = Object.keys(dates).sort((a, b) => dates[b] - dates[a]);
@@ -595,6 +602,8 @@
   // never shown as the amount.
   // ignorados (um Set, opcional) recebe os números das linhas que nunca trazem o valor (ver as opções
   // em buildResult).
+  // ("VALONRTOTALDANOTA": a leitura cola e troca letras do rótulo da nota em folha)
+  const ROTULO_EMBAIXO = /(?:V\w{3,6}\s?TOTAL\s?DA\s?N[O0]\w{0,2}|VALOR (?:TOTAL )?(?:DO PAGAMENTO|PAGO|COBRADO|DO DOCUMENTO|A PAGAR)|TOTAL A PAGAR)\s*(?:\(\s?R\$\s?\))?\s*:?\W*$/;
   function findMoney(lines, def, ignorados = null) {
     const seen = {};
     let lineNo = 0;
@@ -604,16 +613,26 @@
       seen[k].score = Math.max(seen[k].score, score);
       seen[k].lines.add(lineNo);
     };
-    lines.forEach(raw => {
+    lines.forEach((raw, idx) => {
       lineNo++;
       // R$ mal lido (RS, R5, H$...). O 5 só faz as vezes do "$" logo depois da letra: depois de um "$" ele é
       // do valor ("R$58,40" saía "R$8,40")
       const line = raw.replace(/\b(?:R|H|K|P)\s?(?:[$S§&]{1,2}|5[$S§&]?)(?=\s*[:\d])/g, 'R$');
-      const fora = !!(def.ignorar && def.ignorar.test(line));
+      // O rótulo do total no fim da linha e o número na linha de baixo: a nota em folha põe os nomes das colunas
+      // numa linha e os valores na outra, e o comprovante do banco põe "Valor do pagamento (R$):" e o número
+      // embaixo. Vale o último número da linha de baixo, como valor com palavra-chave (quem decide o campo é o
+      // acordo entre as leituras). Só os rótulos de total: o cabeçalho "VALOR" de uma lista de itens não entra
+      const embaixo = ROTULO_EMBAIXO.test(line) && (lines[idx + 1] || '').match(/(\d{1,3}(?:[.,]\d{3})*|\d+)\s?[.,]\s?(\d{2})\W*$/);
+      if (embaixo) {
+        const num = parseFloat(embaixo[1].replace(/[.,]/g, '') + '.' + embaixo[2]);
+        if (num > 0 && num < 100000) add(num, 3 + (/R\$/.test(line) ? 4 : 0));
+      }
+      const fora = !!(def.ignorar && def.ignorar.test(line)) && !(def.total && def.total.test(line));
       if (fora && !ignorados) return;
       const clean = line
         .replace(/\d{2}[.,\s]?\d{3}[.,\s]?\d{3}\s?\/\s?\d{4}\s?-?\s?\d{2}/g, ' ')   // CNPJ
         .replace(/\d{1,2}\s?[\/-]\s?\d{1,2}\s?[\/-]\s?\d{2,4}/g, ' ')                // datas
+        .replace(/\b\d{2}\s?\.\s?\d{2}\s?\.\s?\d{4}\b/g, ' ')                        // datas com ponto (05. 03. 2026)
         .replace(/\b\d{1,2}\s?[:H]\s?\d{2}(?:\s?:\s?\d{2})?/g, ' ')                  // horas
         .replace(/\*+\s?\d+/g, ' ');                                                 // cartão ****1234
       // "1otal" and "T0TAL" still count as TOTAL

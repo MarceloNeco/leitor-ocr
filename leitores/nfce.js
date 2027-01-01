@@ -263,6 +263,8 @@
     // a linha dos tributos também pelo número da lei (12.741) e por "Incid": no papel amassado a palavra "Trib" some;
     // "des... no cartão" é o desconto do cartão da loja com a palavra mal lida
     ignorar: /TRIB|12\.?741|\d41\s?\/\s?2012|LEI FED|INCID|DESCON|DES[CEO]\S{1,5}\s+(?:\S{1,2}\s+)?N[AO]\s+CART[AÃ]O|PROMO[CÇ][AÃ]O|UN\s?X|VL\.?\s?ITEM|UNIT|ITE[MN]S|QTD|TROCO|DINHEIRO|SUB-?\s?TOTAL|ECONOMIZOU|\bTAX\b|CHANGE|CASH|ACESS[OÓ]RIO|PRODUTOS|SERVI[CÇ]O|\bTX\b|TAXA|\(\s?[+-]\s?\)/,
+    // a linha do total da nota de serviço fala de "serviço" e não é a taxa de serviço do cupom: nunca é pulada
+    total: /VALOR (?:TOTAL )?D[OA]S? SERVI[CÇ]OS?\b|VALOR L[IÍ]QUIDO DA NOTA|VALOR TOTAL DA NOTA/,
     // num cupom, "R$" sozinho não basta: o valor só vale numa linha de total, "a pagar" ou "pago" (a linha dos impostos também traz "R$")
     exigePalavra: true,
     exato, produtos: produtosDe
