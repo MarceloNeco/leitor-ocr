@@ -137,6 +137,13 @@
 //    não sai), sem nenhuma recusa no uso normal; num navegador que não aceita
 //    a permissão de WebAssembly do cabeçalho, a foto é lida assim mesmo; o
 //    arquitetura.json passa no conferidor da plataforma e o código bate com ele.
+// 24. Folha que ocupa a imagem inteira (página escaneada ou fotografada de perto,
+//    sem mesa em volta): as faixas escuras de lado a lado e os espaços em branco
+//    entre os blocos de texto não viram "vários papéis". É um papel só, do tamanho
+//    da imagem: o app não pergunta "ler separados?" e lê a folha inteira, do
+//    cabeçalho ao rodapé. Três canhotos brancos numa mesa quase branca continuam
+//    sendo três papéis. E o recorte de um papel nunca passa de 4096 pontos de lado
+//    (uma tela maior que isso falha em celular).
 // Também avisa se a versão do sw.js não bate com a do app.js.
 
 const fs = require('fs');
@@ -472,6 +479,22 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
     ${em(1650, 520, -4, `<div style="zoom:2">${papelMesa(['FARMACIA FICTICIA', 'VIA CLIENTE', 'DEBITO A VISTA', 'VALOR R$ 89,90', 'ELO ****5678', '12/11/2026 11:05', 'AUT Q1W2E3'], 560, 30)}</div>`)}
     ${em(1250, 2600, 9, papelMesa(['VIA CLIENTE (1)', 'laranjinha 14/10/2026 13H25', 'CREDITO A VISTA R$142,35', 'MASTERCARD ****1234 AUTO:AB12CD', 'LOJA EXEMPLO LTDA SAO PAULO/SP', 'AID: A0000000041010', 'N.ESTAB. 000000001234567', 'OBRIGADO E VOLTE SEMPRE'],
       400, 15, '#999', 'padding:40px 16px;line-height:1.5'))}</div>`, 'mesa-clara.png');
+  // folhas de mentira que ocupam a imagem inteira (teste 24): o papel vai até a borda, com um sombreado leve de escâner
+  const linhaFolha = (t, extra = '') => `<div style="${extra}">${t}</div>`;
+  const parFolha = n => Array.from({ length: n }, (_, i) => linhaFolha(`Linha ${i + 1} do texto de exemplo da folha, com palavras comuns e numeros 0${i + 1}.`)).join('');
+  const tarjaFolha = t => `<div style="margin:30px -80px;padding:26px 80px;background:#2b2b2b;color:#fff;font:bold 28px Arial">${t}</div>`;
+  const folhaCheia = (fundo, inner) => `<div style="width:1240px;height:1754px;box-sizing:border-box;padding:70px 80px;font:22px Arial;color:#111;line-height:1.6;background:${fundo}">${inner}</div>`;
+  const folhaFaixas = await mesa(folhaCheia('linear-gradient(170deg,#ecebe6,#d6d5cf)', linhaFolha('PREFEITURA EXEMPLO', 'font:bold 30px Arial') + linhaFolha('NOTA FISCAL DE SERVICOS ELETRONICA - NFS-e')
+    + linhaFolha('Numero 000123 - Emissao 10/11/2026') + tarjaFolha('PRESTADOR DE SERVICOS') + linhaFolha('OFICINA EXEMPLO LTDA') + linhaFolha('CNPJ 12.345.678/0001-95') + parFolha(6)
+    + '<div style="margin:40px 0;padding:30px;background:#8f8f8f;color:#111;font:bold 24px Arial">DISCRIMINACAO DOS SERVICOS<br>Revisao geral e troca de oleo</div>' + parFolha(8)
+    + tarjaFolha('VALOR TOTAL DA NOTA') + linhaFolha('VALOR TOTAL DA NOTA R$ 1.234,56', 'font:bold 30px Arial') + parFolha(4) + linhaFolha('RODAPE DA FOLHA EXEMPLO')), 'folha-faixas.png');
+  const folhaBlocos = await mesa(folhaCheia('linear-gradient(190deg,#efeee9,#d2d1cb)', linhaFolha('LABORATORIO EXEMPLO', 'font:bold 30px Arial') + linhaFolha('Resultado de exame - emitido em 12/11/2026') + parFolha(5)
+    + '<div style="height:230px"></div>' + parFolha(7) + '<div style="height:260px"></div><div style="width:520px">' + parFolha(6) + '</div><div style="height:120px"></div>' + linhaFolha('Documento de exemplo, sem valor.')), 'folha-blocos.png');
+  // três canhotos brancos numa mesa quase branca (teste 24): continuam três papéis
+  const mesaBranca = await mesa(`<div style="width:1500px;height:2000px;background:#f2f2f2;position:relative;overflow:hidden">
+    ${em(120, 150, 3, papelMesa(['PADARIA EXEMPLO', 'VIA CLIENTE', 'CREDITO A VISTA', 'VALOR R$ 37,50', 'MASTERCARD ****1234', '10/11/2026 08:15', 'AUT A1B2C3']))}
+    ${em(850, 260, -5, papelMesa(['FARMACIA FICTICIA', 'VIA CLIENTE', 'DEBITO A VISTA', 'VALOR R$ 89,90', 'ELO ****5678', '12/11/2026 11:05', 'AUT Q1W2E3']))}
+    ${em(420, 1100, 25, papelMesa(['POSTO EXEMPLO LTDA', 'VIA CLIENTE (1)', 'CREDITO A VISTA', 'VALOR R$ 57,34', 'VISA ****4321', '06/10/2026 18:45', 'AUT: K7M2PX'], 500))}</div>`, 'mesa-branca.png');
   const printUm = await shot(`<div style="width:520px;padding:24px;border-radius:18px;background:#fff;font:22px Arial;color:#111;line-height:1.4"><b>Banco Exemplo</b> · agora<br>`
     + '<b>Compra aprovada</b><br>Compra de R$ 37,50 aprovada em PADARIA EXEMPLO em 12/10, às 13h25. Cartão final 0001.</div>', 'print.png');
   // lojas de mentira "na Receita": com nome fantasia, sem nome fantasia, com atividade fora da tabela de categorias, e uma para a chave desligada
@@ -1999,6 +2022,36 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   check(r23.parte.valor === null && r23.parte.data === '10/10/2026' && /^CANTINA EXEMPLO/.test(r23.parte.loja) && r23.balcao.valor === 50 && /^LANCHONETE EXEMPLO/.test(r23.balcao.loja),
     `pedido de entrega: a leitura só do cabeçalho dá a loja ("${r23.parte.loja}") e não tira a data dos campos (${r23.parte.campos}); `
     + `recibo de balcão com "total do pedido" e "pagamento via PIX" continua lido como sempre (Valor=${r23.balcao.valor}, loja "${r23.balcao.loja}")`);
+  await page.close();
+
+  // 24. Folha que ocupa a imagem inteira: um papel só, do tamanho da imagem, sem pergunta e lido do cabeçalho ao rodapé
+  page = await open();
+  const inteiras = async arquivo => page.evaluate(async b64 => {
+    const img = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.src = 'data:image/png;base64,' + b64; });
+    return (await Leitura.acharPapeis(img)).map(b => ({ sozinho: !!b.sozinho, inteira: b.cx === 0 && b.cy === 0 && b.cw === img.naturalWidth && b.ch === img.naturalHeight }));
+  }, fs.readFileSync(arquivo).toString('base64'));
+  const cxFaixas = await inteiras(folhaFaixas), cxBlocos = await inteiras(folhaBlocos), cxBranca = await inteiras(mesaBranca);
+  const umaInteira = c => c.length === 1 && c[0].sozinho && c[0].inteira;
+  check(umaInteira(cxFaixas) && umaInteira(cxBlocos),
+    `folha que ocupa a imagem inteira: com faixas escuras de lado a lado, ${cxFaixas.length} papel(éis)${umaInteira(cxFaixas) ? ', do tamanho da imagem' : ''}; `
+    + `com blocos de texto separados por espaços em branco, ${cxBlocos.length} papel(éis)${umaInteira(cxBlocos) ? ', do tamanho da imagem' : ''}`);
+  check(cxBranca.length === 3 && !cxBranca.some(c => c.sozinho), `três canhotos brancos numa mesa quase branca continuam sendo três papéis: ${cxBranca.length}`);
+  await page.evaluate(() => {
+    window.__perguntou = 0; const d = document.getElementById('papersDialog');
+    new MutationObserver(() => { if (d.open) window.__perguntou++; }).observe(d, { attributes: true, attributeFilter: ['open'] });
+  });
+  const fo = await send(page, [folhaFaixas], 'auto');
+  const iFolha = await page.evaluate(() => ({ perguntou: window.__perguntou, papeis: papers.length, texto: papers.map(p => p.readings.map(r => r.text).join('\n')).join('\n').toUpperCase() }));
+  check(iFolha.perguntou === 0 && iFolha.papeis === 1 && fo.tabs.length <= 1 && iFolha.texto.includes('PREFEITURA EXEMPLO') && iFolha.texto.includes('RODAPE DA FOLHA'),
+    `folha inteira no app: sem perguntar "ler separados?" (${iFolha.perguntou} perguntas), ${iFolha.papeis} papel, lida do cabeçalho (${iFolha.texto.includes('PREFEITURA EXEMPLO')}) `
+    + `ao rodapé (${iFolha.texto.includes('RODAPE DA FOLHA')}); Valor=${fo.values[0] || '-'}`);
+  const ladoRecorte = await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 5000; c.height = 7000;
+    const r = Leitura.foto.cropBox(c, { cx: 0, cy: 0, cw: 5000, ch: 7000 }), p = Leitura.foto.cropBox(c, { cx: 100, cy: 100, cw: 2000, ch: 3000 });
+    return { grande: [r.width, r.height], pequeno: [p.width, p.height] };
+  });
+  check(Math.max(...ladoRecorte.grande) === 4096 && Math.abs(ladoRecorte.grande[0] / ladoRecorte.grande[1] - 5 / 7) < 0.01 && ladoRecorte.pequeno.join() === '2000,3000',
+    `recorte de um papel: de uma imagem de 5000 x 7000 sai com ${ladoRecorte.grande.join(' x ')} (no máximo 4096 de lado, mesma proporção); o de 2000 x 3000 sai inteiro (${ladoRecorte.pequeno.join(' x ')})`);
   await page.close();
 
   check(external.size === 0, 'nenhum pedido para fora do app' + (external.size ? ': ' + [...external].join(', ') : ''));
