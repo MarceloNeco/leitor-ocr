@@ -253,12 +253,23 @@
     id: 'nfce',
     vitais: ['Valor'],
     dataDaCompra: true,   // a data é a da compra: nunca futura, quase sempre recente (anoDaCompra, em leitura/texto.js)
-    sinais: /NFC-?E|NOTA FISCAL|CUPOM FISCAL|DANFE|CONSUMIDOR|CHAVE DE ACESSO|PROTOCOLO DE AUTORIZA|TRIBUT|\bSAT\b|ITENS|UN\s?X|VL\.?\s?ITEM|EMISS[AÃ]O|QTDE?\b/g,
+    // A nota de serviço da prefeitura (NFS-e) também vem para cá: é nota, e o valor dela é lido aqui
+    sinais: /NFC-?E|NFS-?E|NOTA FISCAL|CUPOM FISCAL|DANFE|CONSUMIDOR|CHAVE DE ACESSO|PROTOCOLO DE AUTORIZA|TRIBUT|\bSAT\b|ITENS|UN\s?X|VL\.?\s?ITEM|EMISS[AÃ]O|QTDE?\b|(?:PRESTADOR|TOMADOR) DE SERVI|DISCRIMINA[CÇ][AÃ]O DOS? SERVI|C[OÓ]DIGO DE VERIFICA/g,
+    // As marcas que só uma nota tem. Sem nenhuma delas, "nota fiscal", "consumidor", "emissão", "tributos" e "itens"
+    // não contam (o termo de garantia de um manual fala de tudo isso): ver pontos(), em leitura/texto.js
+    proprios: /NFC-?E|NFS-?E|CUPOM FISCAL|DANFE|CHAVE DE ACESSO|PROTOCOLO DE AUTORIZA|\bSAT\b|UN\s?X|VL\.?\s?ITEM|QTDE?\b|NOTA FISCAL (?:DE SERVI|ELETR|DE CONSUMIDOR|AVULSA)|(?:PRESTADOR|TOMADOR) DE SERVI|C[OÓ]DIGO DE VERIFICA|TRIBUTOS? \w{0,7} ?INCIDENTES|LEI (?:FEDERAL )?(?:N[º°.]? ?)?12\.?741|APROX\w*\.? (?:DOS? )?TRIBUTOS?|TRIB\w*\.? APROX/,
     // "VALOR à PAGAR": a foto troca o A; a forma de pagamento (CARTAO DE CREDITO 140,35; CRÉDITO À VISTA R$ 48,19 num canhoto lido como cupom) também carrega o valor pago
     palavras: /VALOR\s?\S{0,2}\s?PAGAR|VALOR PAGO|TOTAL A PAGAR|VALOR TOTAL|[TIF1]OTAL|A PAGAR|PAGO|VALOR|CR[EÉ]DITO|D[EÉ]BITO|CART[AÃ]O|\bPIX\b/,
     // a linha dos tributos também pelo número da lei (12.741) e por "Incid": no papel amassado a palavra "Trib" some;
     // "des... no cartão" é o desconto do cartão da loja com a palavra mal lida
     ignorar: /TRIB|12\.?741|\d41\s?\/\s?2012|LEI FED|INCID|DESCON|DES[CEO]\S{1,5}\s+(?:\S{1,2}\s+)?N[AO]\s+CART[AÃ]O|PROMO[CÇ][AÃ]O|UN\s?X|VL\.?\s?ITEM|UNIT|ITE[MN]S|QTD|TROCO|DINHEIRO|SUB-?\s?TOTAL|ECONOMIZOU|\bTAX\b|CHANGE|CASH|ACESS[OÓ]RIO|PRODUTOS|SERVI[CÇ]O|\bTX\b|TAXA|\(\s?[+-]\s?\)/,
+    // a linha "valor total do serviço" da nota de serviço fala de "serviço" e não é a taxa de serviço do cupom
+    // ("valor do serviço", "serviço 10%"): não é pulada. Com imposto retido, vale o valor líquido, que a nota
+    // traz em outra linha
+    total: (line, lines) => /VALOR TOTAL D[OA]S? SERVI[CÇ]OS?\b/.test(line) && !lines.some(l => /VALOR L[IÍ]QUIDO/.test(l)),
+    // o total da nota em folha (DANFE): o rótulo fecha a linha dos nomes das colunas e o número fica na de baixo
+    // ("VALONRTOTALDANOTA": a leitura cola e troca letras do rótulo)
+    embaixo: /V\w{3,6} ?TOTAL ?DA ?N[O0]\w{0,2}(?: ?\(? ?R\$ ?\)?)?[^A-Z0-9]*$/,
     // num cupom, "R$" sozinho não basta: o valor só vale numa linha de total, "a pagar" ou "pago" (a linha dos impostos também traz "R$")
     exigePalavra: true,
     exato, produtos: produtosDe

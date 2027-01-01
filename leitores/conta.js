@@ -103,6 +103,10 @@
     vitais: ['Valor'],
     dataDaCompra: true,   // a data é a da compra: nunca futura, quase sempre recente (anoDaCompra, em leitura/texto.js)
     sinais: /CONFER[EÊ]NCIA|SUB-?\s?TOTAL|GORJETA|SERVI[CÇ]O|MESA|PESSOAS?|COUVERT|GAR[CÇ]OM|\bTIP\b|GRATUITY|\d\s?X\s|\bTAX\b|CHANGE|CASH/g,
+    // As marcas que só uma conta de restaurante tem: "mesa" e "pessoas" com o número, o serviço com a porcentagem,
+    // a quantidade com o preço. Sem nenhuma delas, "serviço", "pessoa" e "mesa" soltos não contam (contrato, nota de
+    // serviço, exame): ver pontos(), em leitura/texto.js
+    proprios: /CONFER[EÊ]NCIA|SUB-?\s?TOTAL|GORJETA|COUVERT|GAR[CÇ]OM|\bTIP\b|GRATUITY|CASH|MESA\W{0,3}(?:N\S{0,2}\W{0,2})?\d|\bTABLE\W{0,3}\d|PESSOAS?[:\s]{0,3}\d|TAXA (?:DE )?SERVI[CÇ]O|\b(?:TAX|CHANGE)\b[^\n]{0,20}\d[.,]\d{2}|SERVI[CÇ]O[^\n]{0,15}\d\s?%|\d\s?%[^\n]{0,15}SERVI[CÇ]O|\d\s?X\s?\d+[.,]\d\d/,
     palavras: /[TIF1]OTAL|A PAGAR|PAGO|VALOR/,
     ignorar: /SUB-?\s?TOTAL|GORJETA|SERVI[CÇ]O|PESSOA|COUVERT|\d\s?X\s|TRIB|DESCONTO|TROCO|TAXA|\bTIP\b|CHANGE|CASH|SUGGEST|ITE[MN]S|\bTAX\b|\(\s?[+-]\s?\)/,
     reconhece, exato, estabelecimento, faixa

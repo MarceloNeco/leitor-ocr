@@ -924,13 +924,34 @@
     // de propósito: sozinha não fecha valor nenhum, só confirma o que outra leitura também leu
     let passes = [[rotation, false, 1000, null], [base, false, 1400, region], [base, true, 1000, region], [base, 'faixa', 1000, region]].filter(p => !done(p));
     let next = 0;
+    // A leitura "como fotografado" saiu muito melhor que as da posição medida (a inclinação foi
+    // medida errado e a primeira leitura, torta ou ao contrário, ainda passou por texto): as
+    // leituras que faltam, e o valor em letra grande, passam a ser nessa posição
+    const trocaDeBase = async () => {
+      const nova = readings[readings.length - 1], daBase = Math.max(...readings.filter(r => near(r.rot, base)).map(goodWords));
+      if (!near(nova.rot, base) && goodWords(nova) >= 30 && goodWords(nova) >= 2 * daBase) {
+        base = nova.rot; region = null;
+        passes = [[base, false, 1400, region], [base, true, 1000, region], [base, 'faixa', 1000, region]]; next = 0;
+        if (querValor(detectDocType(readings, grandes))) grandes = await lerValorGrande(img, worker, base, region);
+      }
+    };
     while (true) {
       tipo = tipoPedido === 'auto' ? detectDocType(readings, grandes) : tipoPedido;
       const def = L.tipo(tipo), wantsValue = def.vitais.includes('Valor');
       if (!wantsValue && (readings.length >= 2 || (tipoPedido !== 'auto' && !def.itens))) {
-        // Um papel recortado de uma foto com vários que não mostrou de que tipo é (canhoto de impressão
-        // clara): mais uma leitura, a de contraste forte, antes de desistir dele
-        if (tipoPedido === 'auto' && img.cutOut && tipo === 'livre' && readings.length >= 2 && !readings.some(r => r.bin === 'faixa')) {
+        // Um papel recortado de uma foto com vários que não mostrou de que tipo é. Antes de desistir dele:
+        // a leitura "como fotografado", quando a posição medida é outra (o papel medido de cabeça para baixo
+        // dá um texto sem sentido, que não é de tipo nenhum; o papel de dinheiro sempre tem essa leitura)...
+        const semTipo = tipoPedido === 'auto' && img.cutOut && tipo === 'livre' && readings.length >= 2;
+        const comoFoto = semTipo && passes.slice(next).find(p => !near(p[0], base) && !done(p));
+        if (comoFoto) {
+          aviso(label + 'Conferindo com outra leitura...');
+          readings.push(await read(...comoFoto));
+          await trocaDeBase();
+          continue;
+        }
+        // ...e mais uma leitura, a de contraste forte (canhoto de impressão clara)
+        if (semTipo && !readings.some(r => r.bin === 'faixa')) {
           aviso(label + 'Conferindo com outra leitura...');
           readings.push(await read(base, 'faixa', 1000, region));
           if (!grandes.length && querValor(detectDocType(readings))) grandes = await lerValorGrande(img, worker, base, region);
@@ -955,15 +976,7 @@
       // valor sem ela e davam, para a mesma foto, resposta diferente da de um aparelho rápido
       aviso(label + 'Conferindo com outra leitura...');
       readings.push(await read(...passes[next++]));
-      // A leitura "como fotografado" saiu muito melhor que as da posição medida (a inclinação foi
-      // medida errado e a primeira leitura, torta ou ao contrário, ainda passou por texto): as
-      // leituras que faltam, e o valor em letra grande, passam a ser nessa posição
-      const nova = readings[readings.length - 1], daBase = Math.max(...readings.filter(r => near(r.rot, base)).map(goodWords));
-      if (!near(nova.rot, base) && goodWords(nova) >= 30 && goodWords(nova) >= 2 * daBase) {
-        base = nova.rot; region = null;
-        passes = [[base, false, 1400, region], [base, true, 1000, region], [base, 'faixa', 1000, region]]; next = 0;
-        if (querValor(detectDocType(readings, grandes))) grandes = await lerValorGrande(img, worker, base, region);
-      }
+      await trocaDeBase();
     }
 
     // The reader may ask for one more reading of a band of the paper, closer

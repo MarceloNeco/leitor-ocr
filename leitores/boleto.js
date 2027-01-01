@@ -115,6 +115,8 @@
     id: 'boleto',
     vitais: ['Valor'],
     palavras: /VALOR DO DOCUMENTO|VALOR COBRADO|\(=\)|VALOR/,
+    // o comprovante de pagamento do banco: "Valor do pagamento (R$):" numa linha e o número na de baixo
+    embaixo: /VALOR DO PAGAMENTO(?: ?\(? ?R\$ ?\)?)?[^A-Z0-9]*$/,
     ignorar: /MORA|MULTA|JUROS|DESCONTO|ABATIMENTO|DEDU[CÇ]|ACR[EÉ]SCIMO|ATUALIZA/,
     achar, exato
   });

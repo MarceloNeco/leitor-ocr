@@ -1,0 +1,148 @@
+// Testa, sem navegador, regras do valor, da data e do nome da loja que dependem só do texto lido (lotes de fotos de
+// 31/12/2026 e de 01/01/2027, e melhorias 2 e 6 do recado de 29/12/2026).
+//
+//   node testes/campos-do-papel.js
+//
+// Todos os textos são inventados. Cada caso monta as leituras do mesmo papel (o app lê o papel de 2 a 6 vezes, em
+// tamanhos e contrastes diferentes) e confere o que o app mostraria nos campos Valor, Data e Estabelecimento.
+'use strict';
+const motor = require('./motor-sem-navegador.js');
+const L = motor();
+
+// uma leitura do papel; "tamanho" diferente = leitura diferente (duas iguais contam como uma)
+const leitura = (text, size) => ({ text, conf: 90, rot: 0, bin: 0, size, words: text.split(/\s+/).map(t => ({ text: t, confidence: 90 })), lines: text.split('\n').map(t => ({ text: t, conf: 90 })) });
+const ler = (tipo, ...textos) => {
+  const r = L.texto.buildResult(textos.map((t, i) => leitura(t, i + 1)), tipo, [], 0, [], []);
+  const campo = k => (r.fields.find(f => f.key === k) || {}).val || '';
+  return { valor: r.valor, opcoes: r.candidates || [], data: campo('Data'), loja: campo('Estabelecimento'), status: r.status && r.status.text };
+};
+
+// a nota em folha (DANFE): os nomes das colunas numa linha, os valores na de baixo, com letras mal lidas
+const NOTA = total => 'DANFE\nDocumento Auxiliar da Nota Fiscal Eletrônica\nCHAVE DE ACESSO 0000 0000 0000 0000\n' +
+  'BASE DE CALCULO DO ICMS VALOR DO ICMS BASF CAI C. ICMS 0UBST. VALOR DO ICMS SUEST. VALOR TOTAL DOS PRODUTOS\n1.234,56 148,15 0,00 0,00 1.234,56\n' +
+  'VALOR DO FRETE VALOR DO SEGURO OUTR/S DESPESAZ ACESSORIAS VALOR TOTAL DO IPI VALOR TOTAL DA NOTA\n0,00 0.00 0,00 0,00 ' + total + '\n' +
+  'DADOS DO PRODUTO\nGELADEIRA EXEMPLO 1 UN 1.234,56 1.234,56';
+const NOTA_RUIM = NOTA('1.234.56').replace('VALOR TOTAL DO IPI VALOR TOTAL DA NOTA', 'VALOR TOTAL DO IPE VALOR TOTAL DA NOEA');
+const RECIBO_BOLETO = 'Comprovante de pagamento de boleto\nDados da conta debitada / Pagador final\nAgência 0001 Conta 12345-6\nValor do boleto (R$):\n480,00\n' +
+  'Pagador: CPF/CNPJ do pagador: (=) Valor do pagamento (R$):\nCondomínio Exemplo 00.000.000/0001-00 480,00\nData de pagamento:\n09/03/2026';
+const NOTA_SERVICO = 'PREFEITURA DO MUNICÍPIO DE EXEMPLO\nNOTA FISCAL DE SERVIÇOS ELETRÔNICA - NFS-e\nPRESTADOR DE SERVIÇOS\nEmpresa Exemplo Ltda\n' +
+  'DISCRIMINAÇÃO DOS SERVIÇOS\nManutenção mensal\nVALOR TOTAL DO SERVIÇO = R$ 300,00\nISS retido R$ 6,00\nData de emissão 10/03/2026';
+const CUPOM_SERVICO = 'RESTAURANTE EXEMPLO\nCUPOM FISCAL\nPRATO DO DIA 1 UN X 50,00 50,00\nSERVIÇO 10% R$ 5,00\nVALOR A PAGAR R$ 55,00\n10/03/2026 12:30';
+const duas = (tipo, t) => ler(tipo, t, t);
+const CUPOM = 'MERCADO EXEMPLO\nCUPOM FISCAL\nDESCRICAO QTD VALOR\nARROZ 5KG 1 25,00\nFEIJAO 1KG 1 10,00\nTOTAL R$ 35,00\n10/03/2026 12:30';
+
+// uma data de dois anos atrás (dia e mês de 60 dias atrás): o ano lido errado "vira" o ano mais recente, e não pode ganhar do ano lido certo
+const ANTIGA = (() => {
+  const d = new Date(Date.now() - 60 * 86400000), dd = String(d.getDate()).padStart(2, '0'), mm = String(d.getMonth() + 1).padStart(2, '0');
+  return { certa: `${dd}/${mm}/${d.getFullYear() - 2}`, malLida: `${dd}/${mm}/${d.getFullYear() + 48}`, recente: `${dd}/${mm}/${d.getFullYear()}` };
+})();
+const NOTA_ANTIGA = data => NOTA_SERVICO.replace('10/03/2026', data);
+
+const CASOS = [
+  // ---- Valor: o rótulo do total no fim de uma linha e o número na linha de baixo
+  ['Nota em folha: o total na linha de baixo vai para o campo quando duas leituras concordam (hoje falha: fica vazio)',
+    () => ler('nfce', NOTA('1.234,56'), NOTA_RUIM), r => r.valor === 1234.56],
+  ['Nota em folha lida uma vez só: o total não vai sozinho para o campo',
+    () => ler('nfce', NOTA('1.234,56')), r => r.valor === null],
+  ['Nota em folha: leituras que discordam do total (uma perdeu o milhar) deixam o campo vazio',
+    () => ler('nfce', NOTA('1.234,56'), NOTA('234,56')), r => r.valor === null],
+  ['Comprovante de pagamento de boleto: "valor do pagamento" numa linha e o número na de baixo (hoje falha: fica vazio)',
+    () => ler('boleto', RECIBO_BOLETO, RECIBO_BOLETO), r => r.valor === 480],
+  ['Nota de serviço da prefeitura: "valor total do serviço" é o valor (hoje falha: a linha com "serviço" é pulada)',
+    () => ler('nfce', NOTA_SERVICO, NOTA_SERVICO), r => r.valor === 300],
+  ['Cupom de restaurante: a linha "serviço 10%" continua fora, vale o "a pagar"',
+    () => ler('nfce', CUPOM_SERVICO, CUPOM_SERVICO), r => r.valor === 55],
+  ['Cupom: o cabeçalho "VALOR" da lista de itens não faz do primeiro item o valor',
+    () => ler('nfce', CUPOM, CUPOM), r => r.valor === 35],
+
+  // ---- Valor: achados da revisão independente de 01/01/2027 (cada um falhava antes do conserto)
+  ['Cupom pago em dinheiro: o dinheiro entregue, embaixo de "valor pago", não é o valor',
+    () => duas('nfce', 'MERCADO EXEMPLO LTDA\nNFC-e\nVALOR TOTAL 35,00\nFORMA PAGAMENTO VALOR PAGO\nDINHEIRO 50,00\nTROCO 15,00'), r => r.valor === 35],
+  ['Cupom pago em dinheiro, com "R$" no total e no cabeçalho do pagamento: vale o total',
+    () => duas('nfce', 'MERCADO EXEMPLO LTDA\nNFC-e\nVALOR TOTAL R$ 35,00\nFORMA PAGAMENTO VALOR PAGO (R$)\nDINHEIRO 50,00\nTROCO 15,00'), r => r.valor === 35],
+  ['Boleto: o desconto ou a multa embaixo de um quadro vazio não são o valor',
+    () => duas('boleto', 'BANCO EXEMPLO\nBENEFICIARIO Condominio Exemplo\nVALOR DO DOCUMENTO\n(-) DESCONTO 10,00\nVALOR COBRADO\nMULTA 2,00%'), r => r.valor === null],
+  ['Boleto: a mora escrita embaixo do "valor cobrado" vazio não ganha do valor do documento',
+    () => duas('boleto', 'BANCO EXEMPLO\n(=) VALOR DO DOCUMENTO 480,00\n(=) VALOR COBRADO\nAPOS O VENCIMENTO COBRAR MORA DE R$ 950,00'), r => r.valor === 480],
+  ['Boleto: a data embaixo do "valor do documento" não vira valor',
+    () => duas('boleto', 'BANCO EXEMPLO\nVALOR DO DOCUMENTO\n10.03.26'), r => r.valor === null],
+  ['Comprovante de boleto: a data embaixo de "valor do pagamento" não vira valor',
+    () => duas('boleto', 'Comprovante de pagamento de boleto\nValor do pagamento (R$):\n10.03.26'), r => r.valor === null],
+  ['Conta: a parte de cada pessoa embaixo de "total a pagar" não ganha do total',
+    () => duas('conta', 'BAR EXEMPLO\nMESA 2\nTOTAL 88,00\nTOTAL A PAGAR (R$)\nPOR PESSOA 44,00'), r => r.valor === 88],
+  ['Canhoto: a parcela embaixo de "valor pago" não é o valor',
+    () => duas('cartao', 'VIA CLIENTE\nVALOR PAGO\nPARCELA 3X 33,40\nNSU 000000'), r => r.valor === null],
+  ['Cupom de restaurante: "valor do serviço" é a taxa, vale o total',
+    () => duas('nfce', 'RESTAURANTE EXEMPLO\nCUPOM FISCAL\nPRATO 50,00\nVALOR DO SERVICO R$ 5,00\nTOTAL 55,00\n10/03/2026'), r => r.valor === 55],
+  ['Nota de serviço com imposto retido: vale o valor líquido, como antes',
+    () => duas('nfce', 'PREFEITURA\nNFS-e\nVALOR TOTAL DO SERVIÇO R$ 1.000,00\nISS RETIDO 50,00\nVALOR LIQUIDO DA NOTA R$ 950,00'), r => r.valor === 950],
+  ['Linha com milhares de espaços depois do rótulo não trava a leitura',
+    () => { const t0 = Date.now(); duas('boleto', 'VALOR DO PAGAMENTO' + ' '.repeat(3000) + 'X\nVALOR TOTAL DA NOTA' + ' '.repeat(3000) + 'X'); return { ms: Date.now() - t0 }; }, r => r.ms < 1000],
+
+  // ---- Valor: o ponto do milhar que sumiu (melhoria 6)
+  ['Duas leituras sem o milhar e uma com ele: fica em dúvida, com as duas opções (hoje falha: mostra o menor)',
+    () => ler('cartao', 'VIA CLIENTE\nVALOR: 234,56\nNSU 000000', 'VIA CLIENTE\nVALOR: 234,56\nNSU 000000', 'VIA CLIENTE\nVALOR: 1.234,56\nNSU 000000'),
+    r => r.valor === null && r.opcoes.includes(234.56) && r.opcoes.includes(1234.56)],
+  ['Três leituras iguais continuam indo para o campo',
+    () => ler('cartao', 'VIA CLIENTE\nVALOR: 234,56\nNSU 000000', 'VIA CLIENTE\nVALOR: 234,56\nNSU 000000', 'VIA CLIENTE\nVALOR: 234,56\nNSU 000000'), r => r.valor === 234.56],
+
+  // ---- Data
+  ['Data com ponto e espaço ("05. 03. 2026") é aceita (hoje falha: fica vazia)',
+    () => ler('livre', 'DECLARAÇÃO\nEmitida em 05. 03. 2026\nAssinatura', 'DECLARAÇÃO\nEmitida em 05. 03. 2026\nAssinatura'), r => r.data === '05/03/2026'],
+  ['Nota de dois anos atrás: o ano lido certo em duas leituras ganha do ano mal lido de outra (visto no lote de 01/01: mostrava o ano atual)',
+    () => ler('nfce', NOTA_ANTIGA(ANTIGA.certa), NOTA_ANTIGA(ANTIGA.malLida), NOTA_ANTIGA(ANTIGA.certa) + '\nObrigado'), r => r.data === ANTIGA.certa],
+  ['Nota de dois anos atrás com o ano lido certo numa leitura só e mal lido nas outras duas: vale o ano lido',
+    () => ler('nfce', NOTA_ANTIGA(ANTIGA.malLida), NOTA_ANTIGA(ANTIGA.certa), NOTA_ANTIGA(ANTIGA.malLida) + '\nObrigado'), r => r.data === ANTIGA.certa],
+  ['Ano mal lido em todas as leituras continua valendo o ano mais recente, como antes',
+    () => ler('nfce', NOTA_ANTIGA(ANTIGA.malLida), NOTA_ANTIGA(ANTIGA.malLida) + '\nObrigado'), r => r.data === ANTIGA.recente],
+  ['A data de nascimento não é a data do papel: vale a de emissão (hoje falha: mostra a de nascimento)',
+    () => ler('livre', 'FICHA\nData de nascimento: 12/05/1980\nData de emissão: 10/03/2026', 'FICHA\nData de nascimento: 12/05/1980\nData de emissão: 10/03/2026'), r => r.data === '10/03/2026'],
+  ['Papel que só tem a data de nascimento fica sem data (hoje falha: mostra a de nascimento)',
+    () => ler('livre', 'FICHA\nNome: Fulano de Tal\nNascimento: 12/05/1980', 'FICHA\nNome: Fulano de Tal\nNascimento: 12/05/1980'), r => r.data === ''],
+  ['A data de um canhoto continua sendo lida',
+    () => ler('cartao', 'VIA CLIENTE\nVALOR: 35,00\n10/03/2026 12:30', 'VIA CLIENTE\nVALOR: 35,00\n10/03/2026 12:30'), r => r.data === '10/03/2026'],
+  ['O sobrenome "Nascimento" na linha de cima não apaga a data da compra',
+    () => duas('cartao', 'PADARIA EXEMPLO\nVIA CLIENTE\nVALOR: 35,00\nOPERADOR: MARIA NASCIMENTO\n10/03/2026 12:30\nNSU 000000'), r => r.data === '10/03/2026'],
+  ['A loja chamada "Nascimento" na mesma linha não apaga a data da compra',
+    () => duas('cartao', 'VIA CLIENTE\nPADARIA NASCIMENTO 10/03/2026 12:30\nVALOR: 35,00'), r => r.data === '10/03/2026'],
+  ['Nascimento e emissão na mesma linha: vale a de emissão',
+    () => duas('livre', 'FICHA\nNascimento: 12/05/1980 Emissão: 10/03/2026'), r => r.data === '10/03/2026'],
+
+  // ---- Nome da loja: o rótulo de um quadro do papel nunca é o nome (melhoria 2)
+  ['"Prestador de serviços" é o nome de um quadro da nota, não o da loja (hoje falha: vira o nome)',
+    () => ler('nfce', 'PRESTADOR DE SERVIÇOS\n0000 0000 0000\nVALOR TOTAL DO SERVIÇO = R$ 300,00', 'PRESTADOR DE SERVIÇOS\n0000 0000 0000\nVALOR TOTAL DO SERVIÇO = R$ 300,00'),
+    r => r.loja === ''],
+  ['"Dados do pagador" não é o nome da loja (hoje falha: vira o nome)',
+    () => ler('boleto', 'DADOS DO PAGADOR\n0000 0000\nVALOR PAGO R$ 480,00', 'DADOS DO PAGADOR\n0000 0000\nVALOR PAGO R$ 480,00'), r => r.loja === ''],
+  ['O nome do programa da maquininha no rodapé não é o nome da loja (hoje falha: vira o nome)',
+    () => ler('cartao', 'VIA CLIENTE\nVALOR: 35,00\nSITEF FROM FISERV', 'VIA CLIENTE\nVALOR: 35,00\nSITEF FROM FISERV'), r => r.loja === ''],
+  ['O nome da maquininha lido com sujeira em volta não é o nome da loja (visto nas fotos antigas: sem o programa da maquininha, sobrava isso)',
+    () => duas('cartao', 'ZZ REDE II\nVIA CLIENTE\nVALOR: 35,00\nSITEF FROM FISERV'), r => r.loja === ''],
+  ['"CNPJ" mal lido sozinho numa linha não é o nome da loja',
+    () => duas('cartao', 'VIA CLIENTE\nVALOR: 35,00\nGNPJ\nSITEF FROM FISERV'), r => r.loja === ''],
+  ['Loja cujo nome começa com o nome de uma maquininha continua sendo o nome',
+    () => duas('cartao', 'REDE DE POSTOS EXEMPLO LTDA\nCNPJ 00.000.000/0001-00\nVIA CLIENTE\nVALOR: 35,00'), r => r.loja === 'REDE DE POSTOS EXEMPLO LTDA'],
+  ['A loja lida no alto do papel continua sendo o nome',
+    () => ler('nfce', 'MERCADO EXEMPLO LTDA\nCNPJ 00.000.000/0001-00\nCUPOM FISCAL\nTOTAL R$ 35,00', 'MERCADO EXEMPLO LTDA\nCNPJ 00.000.000/0001-00\nCUPOM FISCAL\nTOTAL R$ 35,00'),
+    r => r.loja === 'MERCADO EXEMPLO LTDA'],
+  ['Loja com "prestadora de serviços" no nome continua sendo o nome',
+    () => duas('nfce', 'EXEMPLO PRESTADORA DE SERVICOS LTDA\nCNPJ 00.000.000/0001-00\nRUA EXEMPLO 10\nCUPOM FISCAL\nTOTAL R$ 35,00\nVOLTE SEMPRE AMIGO'),
+    r => r.loja === 'EXEMPLO PRESTADORA DE SERVICOS LTDA'],
+  ['"Razão social: loja" na mesma linha: o nome é a loja, sem o rótulo',
+    () => duas('nfce', 'RAZAO SOCIAL: PADARIA EXEMPLO LTDA\nCNPJ 00.000.000/0001-00\nRUA EXEMPLO 10\nCUPOM FISCAL\nTOTAL R$ 35,00\nAGRADECEMOS A PREFERENCIA'),
+    r => r.loja === 'PADARIA EXEMPLO LTDA'],
+  ['Boleto: o nome é o do beneficiário, nunca o do pagador nem outra linha',
+    () => duas('boleto', 'BENEFICIARIO: CONDOMINIO EXEMPLO LTDA\nPAGADOR: FULANO EXEMPLO\nVALOR 480,00\nPAGAVEL EM QUALQUER BANCO'),
+    r => r.loja === 'CONDOMINIO EXEMPLO LTDA'],
+  ['Nota de serviço: "prestador: loja" na mesma linha é o nome da loja',
+    () => duas('nfce', 'NFS-E\nPRESTADOR: OFICINA EXEMPLO LTDA\nVALOR TOTAL 35,00\nMANUTENCAO MENSAL'),
+    r => r.loja === 'OFICINA EXEMPLO LTDA']
+];
+
+let falhas = 0, certos = 0;
+CASOS.forEach(([nome, rodar, confere]) => {
+  const r = rodar();
+  if (confere(r)) { certos++; console.log('  ✓ ' + nome); } else { falhas++; console.log(`  ✗ ${nome} — veio ${JSON.stringify(r)}`); }
+});
+console.log(falhas ? `\n${falhas} falha(s), ${certos} certo(s)` : `\nOK: ${certos} conferências`);
+process.exit(falhas ? 1 : 0);

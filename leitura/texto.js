@@ -71,8 +71,12 @@
   // engine read with confidence that looks like a business name (LTDA,
   // RESTAURANTE, POSTO...), comes after "COMPRA" (Stone) or sits next to
   // the CNPJ, and is not an address, a city, a card brand or a label.
+  // A linha que é só o rótulo de um quadro do papel ("prestador de serviços", "dados do pagador") e o programa da
+  // maquininha no rodapé nunca são o nome da loja; a linha do pagador ou do tomador é a do cliente
+  const ESTAB_ROTULO = /^(?:DADOS D[AEO]S? )?(?:PRESTADOR|TOMADOR|PAGADOR|BENEFICI[AÁ]RIO|FAVORECIDO|SACADO|CEDENTE)(?: D[AEO]S? SERVI[CÇ]OS?)?(?: FINAL)?\W*$|^(?:NOME\s?\/\s?)?RAZ[AÃ]O SOCIAL\W*$|^[A-Z0-9]?NP[JI1]\W*$|SITEF|FISERV|^(?:DADOS D[AEO]S? )?(?:TOMADOR|PAGADOR|SACADO)\b/;
   const ESTAB_SKIP = /VIA\s?CLIENTE|VIA DO CLIENTE|\bV\S{1,3}\s+C[LI1]\S{0,2}[EI]N\S{0,2}E\b|\bN\.\s?ESTAB|\bN\s?ESTAB\.|COMPROVANTE|CUPOM|DANFE|NFC-?E|DOCU|AUXILIAR|NOTA FISCAL|FISCAL|ELETR[OÔ]NIC|PROTOCOLO|CONSUMIDOR|CONSULTE|CHAVE|\bCPF\b|\bCEP\b|TELEFONE|\bTEL\b|FONE|CR[EÉ]DITO|D[EÉ]BITO|MASTERCARD|\bVISA\b|\bELO\b|AMEX|HIPERCARD|CART[AÃ]O|\bAUT\b|\bNSU\b|\bDOC\b|TERMINAL|SERIAL|\bAID\b|ARQC|VALOR|TOTAL|SUBTOTAL|TROCO|DESCONTO|\bITE[MN]|\bQTD|\bDATA\b|HORA|EMISS|PARCELA|SENHA|APROVAD|OBRIGADO|VOLTE SEMPRE|EXTRATO|RESUMO|PEDIDO|\bMESA\b|ATENDENTE|OPERADOR|\bOPERA[CÇ][AÃ]O\b|VENDEDOR|\bOPE\b|CAIXA|\bPDV\b|ORDER|CASHIER|SERVER|RECEIPT|SURVEY|CHECK|GUEST|IMPRESS[AÃ]O|PARA CONTROLE|CONFER[EÊ]NCIA|DETALHES DA VENDA|WELCOME|THANK|CUSTOMER|MERCHANT|\b(?:RUA|R\.|AV\.?|AVENIDA|ALAMEDA|AL\.|PRA[CÇ]A|ROD\.?|RODOVIA|ESTRADA|TRAVESSA|TV\.|LARGO|PKWY|PARKWAY|STREET|SUITE)\b|^\d|\b[A-Z]{3,}\/[A-Z]{2}\b|\b(?:SP|RJ|MG|RS|PR|SC|BA|PE|CE|GO|DF|ES|MT|MS|PA|AM|MA|PB|RN|PI|AL|SE|RO|TO|AC|AP|RR)\b\s*$/;
-  const ESTAB_ACQUIRER = /^(?:STONE|GETNET|CIELO|REDE|PAGSEGURO|PAGBANK|INFINITEPAY|SUMUP|SAFRAPAY|MERCADO PAGO|VERO|BIN|ELAVON|GLOBAL PAYMENTS|LARANJINHA(?: ITA[UÚ])?|TON|ALTEC)\s*$/;
+  // (com uma ou duas sujeiras de até duas letras em volta, "ZZ REDE II", continua sendo só o nome da maquininha)
+  const ESTAB_ACQUIRER = /^(?:\S{1,2}\s+){0,2}(?:STONE|GETNET|CIELO|REDE|PAGSEGURO|PAGBANK|INFINITEPAY|SUMUP|SAFRAPAY|MERCADO PAGO|VERO|BIN|ELAVON|GLOBAL PAYMENTS|LARANJINHA(?: ITA[UÚ])?|TON|ALTEC)(?:\s+\S{1,2}){0,2}\s*$/;
   // The legal name has the company type: SA, LTDA, CIA, EIRELI, ME
   const ESTAB_LEGAL = /\bLTDA\b|\bS\.?\/?A\.?(?=\s|$)|\bCIA\b|COMPANHIA|EIRELI|\bME\b|\bEPP\b/;
   // Address, city, ZIP and phone lines: the neighborhood (bairro) of the store
@@ -97,9 +101,12 @@
             .replace(/^(?:[^A-ZÀ-Ú\s]\s+)+/, '');   // the paper's edge read as "2 " or "= " before the name
           score += 1.5;
         }
-        text = text.replace(/^[^A-ZÀ-Ú0-9]+|[^A-ZÀ-Ú0-9.&)]+$/g, '').replace(/\s+[\d\s#\-]+$/, '');
+        text = text.replace(/^[^A-ZÀ-Ú0-9]+|[^A-ZÀ-Ú0-9.&)]+$/g, '').replace(/\s[\d\s#\-]+$/, '');   // (um \s só: com \s+ a linha cheia de espaços custava o cubo do tamanho)
         if (/\d+[.,]\d{2}\b/.test(text)) return;   // a price: an item line, not a name
-        const m = text.match(/^(?:COMPRA|ESTABELECIMENTO|LOJA)\s*[:\-]?\s+(.{3,})$/);
+        if (ESTAB_ROTULO.test(text)) return;
+        // o nome que vem depois do rótulo, na mesma linha ("PRESTADOR: ...", "RAZÃO SOCIAL: ..."), é o da loja
+        const m = text.match(/^(?:COMPRA|ESTABELECIMENTO|LOJA)\s*[:\-]?\s+(.{3,})$/)
+          || text.match(/^(?:PRESTADOR(?: D[EO]S? SERVI[CÇ]OS?)?|BENEFICI[AÁ]RIO|FAVORECIDO|CEDENTE|(?:NOME\s?\/\s?)?RAZ[AÃ]O SOCIAL)\s*[:\-]\s*(.{3,})$/);
         if (m) { text = m[1]; score += 2; }
         const letters = (text.match(/[A-ZÀ-Ú]/g) || []).length;
         if (text.length < 4 || text.length > 48 || letters < 0.6 * text.length) return;
@@ -146,11 +153,28 @@
   // with an amount in big letters read on its own (grandes) is a money
   // paper even when few of its words were read: the money reader with the
   // most signs, or a card slip.
+  // Quantos sinais de um tipo o papel tem. O tipo pode dizer quais marcas são só dele ("proprios"): sem nenhuma
+  // delas as palavras comuns ("rede", "serviço", "paciente", "agência") não contam, por mais que se repitam (o app
+  // relê o mesmo papel de 2 a 6 vezes e soma tudo, e uma palavra comum repetida virava três sinais)
+  const igual = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+  const pontos = (text, t) => (t.proprios && text.search(t.proprios) < 0) ? 0 : (text.match(t.sinais) || []).length;
+  // A mesma marca própria em duas leituras do papel (na única, quando só há uma): a marca foi lida de verdade,
+  // não é engano de uma leitura
+  function proprioFirme(textos, t) {
+    if (!t.proprios) return false;
+    const re = new RegExp(t.proprios.source, 'g'), vezes = {};
+    textos.forEach(x => new Set((x.match(re) || []).map(igual)).forEach(m => { vezes[m] = (vezes[m] || 0) + 1; }));
+    return Object.values(vezes).some(n => n >= Math.min(2, textos.length));
+  }
+  // Quantos sinais diferentes (a mesma palavra repetida é um só)
+  const distintos = (text, t) => new Set((text.match(t.sinais) || []).map(igual)).size;
+
   function detectDocType(readings, grandes = []) {
-    const text = readings.map(r => r.text).join('\n').toUpperCase();
+    const textos = readings.map(r => String(r.text || '').toUpperCase());
+    const text = textos.join('\n');
     if (valorGrande(grandes, 3)) {
       const dinheiro = ['cartao', 'conta', 'nfce'].filter(k => L.leitores[k]);
-      const sinais = dinheiro.map(k => (text.match(L.leitores[k].sinais) || []).length);
+      const sinais = dinheiro.map(k => pontos(text, L.leitores[k]));
       const melhor = dinheiro[sinais.indexOf(Math.max(...sinais))];
       if (sinais.some(n => n > 0) && detectDocType(readings) === 'livre') return melhor;
     }
@@ -168,31 +192,45 @@
     // A card bill or a condo's financial report talks about credit and debit
     // all the time, like a card slip, but no slip says "pagamento mínimo" or
     // "posição financeira": with 6 or more of their own signs, they come
-    // before the money readers (and have no single amount)
+    // before the money readers (and have no single amount). A nota fiscal que cita "apólice" e "segurado" nos dados
+    // adicionais não é uma apólice: o seguro só conta com uma marca que é só dele (PROPRIOS, leitura/catalogo.js)
     let forte = null, forteScore = 5;
     L.catalogo.comSinais().forEach(t => {
-      const score = t.forte ? (text.match(t.sinais) || []).length : 0;
+      const score = t.forte ? pontos(text, t) : 0;
       if (score > forteScore) { forte = t.id; forteScore = score; }
     });
     if (forte) return forte;
     let best = 'livre', bestScore = 2;   // fewer than 3 signs: free text
     L.detectaveis().forEach(key => {
-      const score = (text.match(L.leitores[key].sinais) || []).length;
+      const score = pontos(text, L.leitores[key]);
       if (score > bestScore) { best = key; bestScore = score; }
     });
     // A via da cozinha de um pedido de entrega fala de crédito e de bandeira como um canhoto de cartão, mas
     // traz a conta do pedido (total do pedido, taxas, o que foi pago): é conta (leitores/conta.js). O cupom
     // fiscal que cita o pedido continua cupom fiscal
     if (best !== 'nfce' && L.leitores.conta && L.leitores.conta.reconhece(text)) return 'conta';
-    if (best !== 'livre') return best;
-    // No money reader recognized the paper (they come first, because they
-    // read the amount): the other types of the catalog by their own signs, so
-    // the category is found even before each type has its own reader
+    // The other types of the catalog by their own signs, so the category is found even before each type has its
+    // own reader. Num papel com bastante texto, uma palavra só, repetida, não decide ("setor" não faz de um
+    // relatório um ingresso); no papel curto (visor, placa, etiqueta) ela é tudo o que há
+    const curto = Math.max(0, ...readings.map(r => (r.text.match(/\S+/g) || []).length)) <= 25;
+    let outro = null, outroScore = 2;
     L.catalogo.comSinais().forEach(t => {
-      const score = (text.match(t.sinais) || []).length;
-      if (score > bestScore) { best = t.id; bestScore = score; }
+      const score = pontos(text, t);
+      if (score > outroScore && (curto || distintos(text, t) >= 2 || (t.basta && text.search(t.basta) >= 0))) { outro = t; outroScore = score; }
     });
-    return best;
+    // O papel que traz o próprio nome em sigla (IPTU, IPVA) em metade das leituras ou mais é esse papel, a menos que
+    // a marca do leitor de dinheiro também esteja em duas leituras: três letras de canhoto lidas por engano uma vez
+    // ("AID") num carnê de imposto cheio de "parcela" e "valor:" não fazem dele um canhoto
+    const nomeado = best !== 'livre' && L.catalogo.comSinais().find(t => t.basta && textos.filter(x => x.search(t.basta) >= 0).length >= Math.max(2, textos.length / 2));
+    if (nomeado && !(textos.length > 1 && proprioFirme(textos, L.leitores[best]))) return nomeado.id;
+    // The money readers come first, because they read the amount. Mas o tipo do catálogo que tem o dobro dos sinais,
+    // de três jeitos diferentes, ganha deles: o exame e o manual que esbarram em duas ou três palavras de conta ou
+    // de canhoto não são papel de dinheiro. Os tipos de alimento e produto (garrafa, rótulo, tabela nutricional)
+    // não ganham: a conta do bar e o cupom do mercado listam bebidas e comidas, e continuam conta e cupom
+    if (best !== 'livre' && !(outro && outro.familia !== 'alimentos' && outroScore >= 2 * bestScore && distintos(text, outro) >= 3)) return best;
+    // Nenhum tipo reconhecido: o papel que traz o título de um tipo ("receituário") e três sinais dele é desse tipo
+    if (!outro) outro = L.catalogo.comSinais().find(t => t.titulo && text.search(t.titulo) >= 0 && (text.match(t.sinais) || []).length > 2);
+    return outro ? outro.id : 'livre';
   }
 
   // A data de uma compra (canhoto, cupom, conta: leitores com dataDaCompra) não é futura nem de mais de
@@ -265,6 +303,9 @@
   // Two amounts that differ in a single digit (108,42 and 108,47): the
   // engine's usual slip (2/7, 0/8, 3/8...), not two different amounts
   const umDigito = (a, b) => { const x = a.toFixed(2), y = b.toFixed(2); return x.length === y.length && [...x].filter((c, i) => c !== y[i]).length === 1; };
+  // O mesmo valor com um milhar na frente (234,56 e 1.234,56): a leitura que perde o ponto do milhar perde junto o
+  // que vem antes dele, e duas leituras podem perder igual. Outra leitura com o milhar põe o valor em dúvida
+  const comMilhar = (maior, menor) => maior >= 1000 && maior > menor && maior.toFixed(2).endsWith(menor.toFixed(2)) && maior.toFixed(2).length - menor.toFixed(2).length <= 3;
 
   function decidirValor(readings, tipo, grandes = []) {
     const regular = agreedValue(readings, tipo);
@@ -280,7 +321,7 @@
     const nCands = neural ? parseDocument(neural.text, tipo).candidatos.map(c => c.num) : [];
     const nBest = nCands.length ? nCands[0] : null;
     const rivais = regular === null || readings[0].exato ? []
-      : [...new Set(readings.flatMap(r => parseDocument(r.text, tipo).candidatos.map(c => c.num)))].filter(n => umDigito(n, regular))
+      : [...new Set(readings.flatMap(r => parseDocument(r.text, tipo).candidatos.map(c => c.num)))].filter(n => umDigito(n, regular) || comMilhar(n, regular))
         .filter(n => regular !== nBest || nCands.includes(n));
     if (rivais.length) return { valor: null, fonte: null, opcoes: [regular].concat(rivais) };
     if (regular !== null) return { valor: regular, fonte: 'leituras' };
@@ -416,14 +457,18 @@
     if (def.dataDaCompra) {
       const dataDe = p => (p.fields.find(x => x.key === 'Data') || {}).val, dm = v => v.slice(0, 6);
       const lidas = parsed.map(dataDe).filter(Boolean), vistas = parsed.flatMap(p => p.datas);
-      const relidas = datas.map(t => dataDe(parseDocument(t, tipo))).filter(Boolean);
+      const relidasP = datas.map(t => parseDocument(t, tipo)), relidas = relidasP.map(dataDe).filter(Boolean);
       const vezes = (lista, v) => lista.filter(x => dm(x) === dm(v)).length;
       const votos = lidas.length ? lidas.concat(relidas.filter(v => vezes(vistas, v))) : relidas.filter(v => vezes(relidas, v) >= 2);
       const f = fields.find(x => x.key === 'Data');
       let melhor = f ? f.val : null;
       votos.forEach(v => { if (!melhor || vezes(votos, v) > vezes(votos, melhor)) melhor = v; });
       if (melhor) {
-        melhor = dm(melhor) + Math.max(...[melhor].concat(vistas, relidas).filter(v => dm(v) === dm(melhor)).map(v => +v.slice(6)));
+        // ...mas o ano que alguma leitura leu como está no papel ganha do ano que anoDaCompra trocou pelo mais
+        // recente: a nota de dois anos atrás, com o ano mal lido numa das leituras, não vira nota deste ano
+        const mesmas = [melhor].concat(vistas, relidas).filter(v => dm(v) === dm(melhor));
+        const anosLidos = new Set(parsed.concat(relidasP).flatMap(p => p.anosLidos)), lidos = mesmas.filter(v => anosLidos.has(v));
+        melhor = dm(melhor) + Math.max(...(lidos.length ? lidos : mesmas).map(v => +v.slice(6)));
         if (f) f.val = melhor; else fields.push({ key: 'Data', val: melhor });
       }
     }
@@ -474,6 +519,7 @@
     return r;
   }
 
+  const NASCIMENTO = /(?:\bDATA|\bDT\.?)\s?(?:DE\s|DO\s)?NASC\w*\.?\W*$|\bNASC(?:IMENTO)?\.?\s?:\W*$|\bD\.?\s?N\.?\s?:\W*$/;
   function parseDocument(rawText, tipo) {
     const def = L.tipo(tipo);
     const textUpper = (rawText || '').toUpperCase();
@@ -493,9 +539,10 @@
     const candidatos = def.vitais.includes('Valor') ? findMoney(lines, def, ignorados) : [];
 
     // 3. Data: dd/mm/aaaa ou dd/mm/aa, only real dates; the most repeated wins
-    const dates = {};
+    const dates = {}, anosLidos = new Set();   // anosLidos: as datas cujo ano é o que está escrito (anoDaCompra não trocou)
     const dateRe = /\b(\d{2})[\/\.-](\d{2})[\/\.-](\d{2,4})\b/g;
-    const textDatas = mesEmNumero(textUpper);
+    // "05. 03. 2026" (ponto e espaço, como nos papéis de fora): a mesma data sem os espaços
+    const textDatas = mesEmNumero(textUpper).replace(/\b(\d{2})\s?([\/.])\s?(\d{2})\s?\2\s?(\d{4})\b/g, '$1$2$3$2$4');
     let dm;
     while ((dm = dateRe.exec(textDatas)) !== null) {
       let yr = dm[3];
@@ -511,8 +558,14 @@
       else if (y < minYear || y > new Date().getFullYear() + 1) continue;
       if (!y) continue;
       const key = `${dm[1]}/${dm[2]}/${y}`;
+      if (y === +yr) anosLidos.add(key);
       const lineStart = textDatas.lastIndexOf('\n', dm.index) + 1;
       const line = textDatas.slice(lineStart, textDatas.indexOf('\n', dm.index) === -1 ? undefined : textDatas.indexOf('\n', dm.index));
+      // a data de nascimento não é a data do papel: a que vem logo depois do rótulo ("Data de nascimento:",
+      // "Nasc.:", "DN:"), na mesma linha ou sozinha na linha de baixo. O sobrenome e a loja "Nascimento" não são rótulo
+      const antes = line.slice(0, dm.index - lineStart);
+      const acima = textDatas.slice(textDatas.lastIndexOf('\n', lineStart - 2) + 1, Math.max(0, lineStart - 1));
+      if (NASCIMENTO.test(antes) || (/^\W*$/.test(antes) && NASCIMENTO.test(acima))) continue;
       dates[key] = (dates[key] || 0) + (/EMISS|\bDATA\b|COMPRA|VENDA|PAGAMENTO/.test(line) ? 2 : 1);
     }
     const dateKeys = Object.keys(dates).sort((a, b) => dates[b] - dates[a]);
@@ -570,7 +623,7 @@
       }
     });
 
-    return { fields: orderedResult, candidatos, ignorados: [...ignorados], datas: dateKeys };
+    return { fields: orderedResult, candidatos, ignorados: [...ignorados], datas: dateKeys, anosLidos: [...anosLidos] };
   }
 
   // Every money-looking number in the text, ranked. Lines that never hold
@@ -589,16 +642,28 @@
       seen[k].score = Math.max(seen[k].score, score);
       seen[k].lines.add(lineNo);
     };
-    lines.forEach(raw => {
+    lines.forEach((raw, idx) => {
       lineNo++;
       // R$ mal lido (RS, R5, H$...). O 5 só faz as vezes do "$" logo depois da letra: depois de um "$" ele é
       // do valor ("R$58,40" saía "R$8,40")
       const line = raw.replace(/\b(?:R|H|K|P)\s?(?:[$S§&]{1,2}|5[$S§&]?)(?=\s*[:\d])/g, 'R$');
-      const fora = !!(def.ignorar && def.ignorar.test(line));
+      // O rótulo do total no fim da linha e o número na linha de baixo (def.embaixo: cada leitor diz qual é o
+      // rótulo do papel dele; a nota em folha põe os nomes das colunas numa linha e os valores na outra, e o
+      // comprovante do banco põe "Valor do pagamento (R$):" e o número embaixo). Vale o último número da linha de
+      // baixo, como valor com palavra-chave; quem decide o campo é o acordo entre as leituras. A linha de baixo
+      // que o leitor manda pular (desconto, troco, dinheiro entregue), com "%" ou terminada em data não entra
+      if (def.embaixo && def.embaixo.test(line.replace(/\s+/g, ' '))) {
+        const baixo = lines[idx + 1] || '';
+        const m = !/%/.test(baixo) && !(def.ignorar && def.ignorar.test(baixo)) && baixo.match(/(?:^|[^\d.,\/-])(\d{1,3}(?:[.,]\d{3})*)[.,](\d{2})\W*$/);
+        const num = m ? parseFloat(m[1].replace(/[.,]/g, '') + '.' + m[2]) : 0;
+        if (num > 0 && num < 100000) add(num, 3 + (/R\$/.test(line) ? 4 : 0));
+      }
+      const fora = !!(def.ignorar && def.ignorar.test(line)) && !(def.total && def.total(line, lines));
       if (fora && !ignorados) return;
       const clean = line
         .replace(/\d{2}[.,\s]?\d{3}[.,\s]?\d{3}\s?\/\s?\d{4}\s?-?\s?\d{2}/g, ' ')   // CNPJ
         .replace(/\d{1,2}\s?[\/-]\s?\d{1,2}\s?[\/-]\s?\d{2,4}/g, ' ')                // datas
+        .replace(/\b\d{2}\s?\.\s?\d{2}\s?\.\s?\d{4}\b/g, ' ')                        // datas com ponto (05. 03. 2026)
         .replace(/\b\d{1,2}\s?[:H]\s?\d{2}(?:\s?:\s?\d{2})?/g, ' ')                  // horas
         .replace(/\*+\s?\d+/g, ' ');                                                 // cartão ****1234
       // "1otal" and "T0TAL" still count as TOTAL
