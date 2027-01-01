@@ -7,6 +7,13 @@
 'use strict';
 const motor = require('./motor-sem-navegador.js');
 
+// Papéis compridos de mentira (mais de 150 palavras), para a regra da marca de canhoto lida por engano, que só vale
+// em papel comprido: uma carta e o regulamento impresso no pé de um canhoto
+const CARTA = Array.from({ length: 6 }, (_, i) => `Prezado senhor venho por meio desta informar que o combinado numero ${i + 1} fica mantido ` +
+  'para a semana que vem conforme a nossa conversa de ontem na portaria do predio e agradeco a atencao de sempre ate breve').join(' ');
+const REGULAMENTO = Array.from({ length: 6 }, (_, i) => `REGULAMENTO DA PROMOCAO EXEMPLO ITEM ${i + 1} GUARDE ESTE PAPEL PARA CONFERIR A SUA COMPRA ` +
+  'DEPOIS COM CALMA NO CAIXA DA LOJA E TROQUE OS SEUS PONTOS POR BRINDES ATE O FIM DO MES NA LOJA MAIS PERTO DA SUA CASA').join(' ');
+
 const CASOS = [
   // [nome, tipo esperado, texto inventado]
   ['Pix enviado, com agência e conta dos dois lados (hoje falha: cai em extrato)', 'transferencia',
@@ -123,6 +130,41 @@ const CASOS = [
     'MERCADO EXEMPLO LTDA\nCNPJ 00.000.000/0001-00\nDANFE NFC-e\nDocumento Auxiliar da Nota Fiscal de Consumidor Eletrônica\n' +
     'ITEM QTDE UN VL ITEM\n001 ARROZ 5KG 1 UN X 25,00 25,00\nQTDE TOTAL DE ITENS 1\nVALOR TOTAL R$ 25,00\nCONSUMIDOR NÃO IDENTIFICADO\nCHAVE DE ACESSO\n' +
     '0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000\nPROTOCOLO DE AUTORIZAÇÃO 000000000000000', 3],
+  // ---- Marca de canhoto lida por engano numa leitura só (medição da 0.9.20: uma folha difícil, lida inteira, virou canhoto
+  // por "VERO" e "ELO" soltos numa leitura ruim, e um "ELO" solto em outra). Com três leituras ou mais, num papel comprido,
+  // a marca vista uma vez só, com menos de três sinais diferentes e nenhum sinal lido em todas as leituras, é engano
+  ['Carta comprida com "VERO" e "ELO" soltos numa leitura, e um "ELO" solto em outra, de três: texto livre', 'livre',
+    [CARTA.replace('venho', 'ELO venho').replace('mantido', 'mantido VERO').replace('ontem', 'ontem ELO'), CARTA, CARTA.replace('portaria', 'ELO portaria')]],
+  ['A mesma carta com duas leituras só continua indo para o leitor de canhoto (a leitura segue, e a terceira decide)', 'cartao',
+    [CARTA.replace('venho', 'ELO venho').replace('mantido', 'mantido VERO').replace('ontem', 'ontem ELO'), CARTA]],
+  ['Canhoto apagado que só uma leitura de três leu direito, com três sinais diferentes, continua canhoto', 'cartao',
+    ['LOJA EXEMPLO COMERCIO LTDA\nRUA EXEMPLO 100 CENTRO\nVIA CLIENTE\nCREDITO A VISTA\nVISA\nVALOR: 35,00\nNSU 000000 AUT 000000\n10/03/2026 12:30\n' +
+      'OBRIGADO PELA PREFERENCIA VOLTE SEMPRE GUARDE ESTE PAPEL PARA CONFERIR A SUA COMPRA DEPOIS COM CALMA',
+    'LOIA EXEMPIO COMERCIO LIDA\nRUA EXEMPIO 100 CENIRO\nVlA CLlENIE\nCREDlIO A VlSIA\nVlSA\nVAIOR 35,00\nNSD 000000 ADT 000000\n10/03/2026 12:30\n' +
+      'OBRIGADO PEIA PREFERENCIA VOLIE SEMPRE GUARDE ESIE PAPEL PARA CONFERIR A SUA COMPRA DEPOIS COM CALMA',
+    'LOIA EXEMPIO COMERCIO LIDA\nRUA EXEMPIO 100 CENIRO\nVlA CLlENIE\nCREDlIO A VlSIA\nVlSA\nVAIOR 35,00\nNSD 000000 ADT 000000\n10/03/2026 12:30\n' +
+      'OBRIGADO PEIA PREFERENCIA VOLIE SEMPRE GUARDE ESIE PAPEL PARA CONFERIR A SUA COMPRA DEPOIS COM CALMA']],
+  // ---- Revisão independente da 0.9.20: o canhoto de verdade em que a marca própria saiu certa numa leitura só, e os outros
+  // sinais de canhoto (débito, valor) aparecem nas três, continua canhoto. O engano é só quando as outras leituras não
+  // têm sinal nenhum desse leitor
+  ['Canhoto com "VIA CLIENTE" certo numa leitura só, de três, e os outros sinais nas três: continua canhoto (hoje falha: cai em texto livre)', 'cartao',
+    ['LOJA EXEMPLO LTDA\nRUA EXEMPLO 100\nVIA CLIENTE\nDEBITO\nVALOR R$ 35,00\n10/12/2026 12:30\n' +
+      'OBRIGADO PELA PREFERENCIA VOLTE SEMPRE GUARDE ESTE PAPEL PARA CONFERIR A SUA COMPRA DEPOIS COM CALMA NO CAIXA DA LOJA',
+    'LOJA EXEMPLO LTDA\nRUA EXEMPLO 100\nVlA CLlENTE\nDEBITO\nVALOR R$ 35,00\n10/12/2026 12:30\n' +
+      'OBRIGADO PELA PREFERENCIA VOLTE SEMPRE GUARDE ESTE PAPEL PARA CONFERIR A SUA COMPRA DEPOIS COM CALMA NO CAIXA DA LOJA',
+    'LOJA EXEMPLO LTDA\nRUA EXEMPLO 100\nV1A CL1ENTE\nDEBITO\nVALOR R$ 35,00\n10/12/2026 12:30\n' +
+      'OBRIGADO PELA PREFERENCIA VOLTE SEMPRE GUARDE ESTE PAPEL PARA CONFERIR A SUA COMPRA DEPOIS COM CALMA NO CAIXA DA LOJA']],
+  ['Canhoto com "CREDITO A VISTA" certo numa leitura só, de três: continua canhoto (hoje falha: cai em texto livre)', 'cartao',
+    ['LOJA EXEMPLO LTDA\nRUA EXEMPLO 100\nCREDITO A VISTA\nVALOR R$ 35,00\n10/12/2026 12:30\n' +
+      'OBRIGADO PELA PREFERENCIA VOLTE SEMPRE GUARDE ESTE PAPEL PARA CONFERIR A SUA COMPRA DEPOIS COM CALMA NO CAIXA DA LOJA',
+    'LOJA EXEMPLO LTDA\nRUA EXEMPLO 100\nCREDITO A VISIA\nVALOR R$ 35,00\n10/12/2026 12:30\n' +
+      'OBRIGADO PELA PREFERENCIA VOLTE SEMPRE GUARDE ESTE PAPEL PARA CONFERIR A SUA COMPRA DEPOIS COM CALMA NO CAIXA DA LOJA',
+    'LOJA EXEMPLO LTDA\nRUA EXEMPLO 100\nCREDITO A V1STA\nVALOR R$ 35,00\n10/12/2026 12:30\n' +
+      'OBRIGADO PELA PREFERENCIA VOLTE SEMPRE GUARDE ESTE PAPEL PARA CONFERIR A SUA COMPRA DEPOIS COM CALMA NO CAIXA DA LOJA']],
+  ['Canhoto comprido (regulamento no pé) com "VIA CLIENTE" certo numa leitura só e "DEBITO" nas três: continua canhoto (hoje falha: cai em texto livre)', 'cartao',
+    ['LOJA EXEMPLO LTDA\nRUA EXEMPLO 100\nVIA CLIENTE\nDEBITO\nVALOR R$ 35,00\n10/12/2026 12:30\n' + REGULAMENTO,
+    'LOJA EXEMPLO LTDA\nRUA EXEMPLO 100\nVlA CLlENTE\nDEBITO\nVALOR R$ 35,00\n10/12/2026 12:30\n' + REGULAMENTO,
+    'LOJA EXEMPLO LTDA\nRUA EXEMPLO 100\nV1A CL1ENTE\nDEBITO\nVALOR R$ 35,00\n10/12/2026 12:30\n' + REGULAMENTO]],
   ['Nota de serviço da prefeitura vai para o leitor de nota, não para conta de restaurante (hoje falha: cai em conta)', 'nfce',
     'PREFEITURA DO MUNICÍPIO DE EXEMPLO\nNOTA FISCAL DE SERVIÇOS ELETRÔNICA - NFS-e\nCódigo de verificação ABCD-EFGH\nPRESTADOR DE SERVIÇOS\n' +
     'Empresa Exemplo Ltda\nTOMADOR DE SERVIÇOS\nPessoa jurídica\nDISCRIMINAÇÃO DOS SERVIÇOS\nManutenção mensal\nVALOR TOTAL DO SERVIÇO R$ 300,00', 2]

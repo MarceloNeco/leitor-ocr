@@ -10,7 +10,7 @@
     /* =========================================================
        APP CORE LOGIC & STATE
        ========================================================= */
-    const APP_VERSION = '0.9.19';
+    const APP_VERSION = '0.9.20';
     const APP_UPDATED = '01/01/2027';   // data desta versão
     // From the reading engine (leitura/texto.js)
     const ORDERED_FIELD_KEYS = Leitura.texto.CAMPOS;
@@ -1087,6 +1087,7 @@
         if (tipo === 'livre' || !fonte.img) continue;
         const boxes = await Leitura.acharPapeis(fonte.img);
         if (boxes.length >= 2 && await askPapers(fonte.img, boxes, fonte.nome)) fonte.boxes = boxes;
+        else if (boxes.length >= 2 && boxes.folha) fonte.boxes = [boxes.folha];   // "é um papel só" numa folha que ocupa a imagem: lê a imagem toda, sem o recorte do papel
         else if (boxes.length === 1 && boxes[0].sozinho) fonte.boxes = boxes;   // um papel grande e pedaços de outros na borda: lê o recorte dele
       }
       sources = fontes;

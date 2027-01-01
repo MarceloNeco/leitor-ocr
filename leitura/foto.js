@@ -471,9 +471,11 @@
       return letras >= 30 && (linhas >= 4 || colunas >= 4);
     };
     const boxes = [];
+    let soltos = 0;   // blocos claros com texto que não encostam na borda da foto: papéis inteiros dentro dela
     kept.forEach(b => {
       const c = toCells(b);
       if (!hasText(c) && !textoDePerto(b)) return;
+      if (b.frac >= 0.015 && b.x0 > 2 && b.y0 > 2 && b.x1 < sw - 3 && b.y1 < sh - 3) soltos++;
       if (b.fill < 0.85) count = sobreOPapel(b);
       const parts = (b.fill >= 0.85 ? [] : cut(c, 0)).filter(hasText);   // one neat paper is never cut
       count = grade.count;
@@ -514,6 +516,35 @@
       return { cx: Math.round(bx0 / k), cy: Math.round(by0 / k), cw: Math.round((bx1 - bx0) / k), ch: Math.round((by1 - by0) / k) };
     });
     out.sort((a, b) => (Math.abs(a.cy - b.cy) < 0.15 * h0 ? a.cx - b.cx : a.cy - b.cy));
+    // A folha ocupa a imagem inteira (página escaneada, ou fotografada de perto, sem mesa em volta): as
+    // faixas impressas e os espaços em branco dela não são bordas de papéis. A foto parece uma folha só
+    // quando a borda da imagem é do mesmo papel que fica debaixo do texto em três lados ou mais, e menos
+    // de dois dos blocos claros com texto estão soltos dentro da foto (papéis inteiros numa mesa clara
+    // ficam soltos). Mas vários canhotos que, juntos, ocupam a foto (de perto, cortados pelo
+    // enquadramento, ou encostados numa mesa clara) dão as mesmas medidas, e juntá-los faria uma compra
+    // sumir: o achador nunca junta sozinho. Devolve os pedaços, como sempre, e entrega junto (folha) a
+    // caixa da imagem inteira: quem responde "é um papel só" lê a folha por ela, sem o recorte do papel
+    const folhaAteABorda = () => {
+      const med = v => v.sort((p, q) => p - q)[v.length >> 1] || 0;
+      const papel = [];   // o ponto mais claro de cada célula com texto: o papel entre as letras
+      for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+        if ((grade.count[gy * gw + gx] || 0) < 2) continue;
+        let m = 0;
+        for (let y = gy * CELL; y < Math.min(sh, (gy + 1) * CELL); y++) for (let x = gx * CELL; x < Math.min(sw, (gx + 1) * CELL); x++) if (gray[y * sw + x] > m) m = gray[y * sw + x];
+        papel.push(m);
+      }
+      const f = Math.max(3, Math.round(0.03 * Math.max(sw, sh))), lados = [[], [], [], []];
+      for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
+        const v = gray[y * sw + x];
+        if (y < f) lados[0].push(v);
+        if (y >= sh - f) lados[1].push(v);
+        if (x < f) lados[2].push(v);
+        if (x >= sw - f) lados[3].push(v);
+      }
+      const nivel = 0.8 * med(papel);
+      return papel.length > 0 && lados.filter(l => med(l) >= nivel).length >= 3;
+    };
+    if (out.length >= 2 && soltos < 2 && folhaAteABorda()) out.folha = { cx: 0, cy: 0, cw: w0, ch: h0, sozinho: true, inteira: true };
     // Um papel grande e, só na borda da foto, pedaços de outros papéis cortados pelo enquadramento:
     // é a foto de um papel só (não pergunta "ler separados?" nem lê os pedaços); o papel é lido pelo
     // recorte dele ("sozinho"), como era quando a pessoa respondia "ler separados"
@@ -681,7 +712,7 @@
   // reading of it had two alike symbols as different digits, see
   // digitosCoerentes); texto.js decides what it is worth.
   async function lerValorGrande(img, worker, rot, region) {
-    const reg = region || (img.cutOut ? 'all' : null);
+    const reg = region || (img.cutOut || img.inteira ? 'all' : null);
     const bin = buildOcrCanvas(img, rot, true, 1400, reg);
     const { marks, k } = letterGrid(bin, 1400);
     const faixas = faixasGrandes(marks, k);
@@ -796,11 +827,13 @@
     return out;
   }
 
-  // A paper cut out of the photo, in full resolution
+  // A paper cut out of the photo, in full resolution (com no máximo 4096 pontos de lado: nenhuma
+  // leitura usa mais que isso, e uma tela maior falha em celular)
   function cropBox(img, box) {
+    const s = Math.min(1, 4096 / Math.max(box.cw, box.ch));
     const c = document.createElement('canvas');
-    c.width = box.cw; c.height = box.ch;
-    c.getContext('2d').drawImage(img, box.cx, box.cy, box.cw, box.ch, 0, 0, box.cw, box.ch);
+    c.width = Math.round(box.cw * s); c.height = Math.round(box.ch * s);
+    c.getContext('2d').drawImage(img, box.cx, box.cy, box.cw, box.ch, 0, 0, c.width, c.height);
     return c;
   }
 
@@ -840,7 +873,7 @@
       // A paper cut out of a photo with several is already just the paper:
       // looking for the paper again inside it cut slips in half (the dark
       // box around the amount split the bright area)
-      const canvas = buildOcrCanvas(img, rot, bin, size, region || (img.cutOut ? 'all' : null));
+      const canvas = buildOcrCanvas(img, rot, bin, size, region || (img.cutOut || img.inteira ? 'all' : null));
       const res = await worker.recognize(canvas);
       const f = canvas.frame;
       const lines = (res.data.lines || []).map(l => ({ text: (l.text || '').trim(), conf: l.confidence || 0 })).filter(l => l.text);
@@ -910,7 +943,7 @@
     };
     if (L.neural && L.neural.ler) {
       aviso(label + 'Lendo com o leitor neural...');
-      const n = await lerNeural(base, region || (img.cutOut ? 'all' : null));
+      const n = await lerNeural(base, region || (img.cutOut || img.inteira ? 'all' : null));
       if (n) readings.push(n);
     }
 
@@ -1022,7 +1055,10 @@
           const varios = boxes.length > 1;   // um papel só recortado (sozinho) não ganha número
           const label = src.nome ? src.nome + (varios ? ` · papel ${i + 1}` : '') : (varios ? `Papel ${i + 1}` : '');
           o.aviso(`Lendo ${label || 'o papel'}...`);
-          const img = boxes[i] ? Object.assign(cropBox(src.img, boxes[i]), { cutOut: true }) : src.img;
+          // o papel recortado de uma foto com vários (cutOut) pode estar em qualquer posição, e a medida da inclinação
+          // dele vale inteira; a folha que ocupa a imagem toda (inteira) é a foto como ela é: só não passa pelo
+          // recorte do papel, e no resto é lida como foto inteira (inclinação grande medida não é aceita de saída)
+          const img = boxes[i] ? Object.assign(cropBox(src.img, boxes[i]), boxes[i].inteira ? { inteira: true } : { cutOut: true }) : src.img;
           const paper = await readPaper(img, worker, o.rotacao, label ? label + ': ' : '', o.tipo, o.aviso);
           list.push(Object.assign(paper, { label, img: src.img, fonte: src, box: boxes[i] }));
         }
