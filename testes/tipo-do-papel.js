@@ -123,6 +123,28 @@ const CASOS = [
     'MERCADO EXEMPLO LTDA\nCNPJ 00.000.000/0001-00\nDANFE NFC-e\nDocumento Auxiliar da Nota Fiscal de Consumidor Eletrônica\n' +
     'ITEM QTDE UN VL ITEM\n001 ARROZ 5KG 1 UN X 25,00 25,00\nQTDE TOTAL DE ITENS 1\nVALOR TOTAL R$ 25,00\nCONSUMIDOR NÃO IDENTIFICADO\nCHAVE DE ACESSO\n' +
     '0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000\nPROTOCOLO DE AUTORIZAÇÃO 000000000000000', 3],
+  // ---- Marca de canhoto lida por engano numa leitura só (medição da 0.9.20: uma folha difícil, lida inteira, virou canhoto
+  // por "VERO" e "ELO" soltos numa leitura ruim). Com três leituras ou mais, num papel comprido, a marca vista uma vez só,
+  // com menos de três sinais diferentes, é engano dessa leitura
+  ['Carta comprida com "VERO" e "ELO" soltos numa leitura só, de três: texto livre (hoje falha: cai em canhoto)', 'livre',
+    ['Prezado senhor ELO venho por meio desta informar que o combinado fica mantido VERO para a semana que vem ELO conforme a nossa conversa de ontem ' +
+      'na portaria do predio e agradeco a atencao de sempre ate breve',
+    'Prezado senhor venho por meio desta informar que o combinado fica mantido para a semana que vem conforme a nossa conversa de ontem ' +
+      'na portaria do predio e agradeco a atencao de sempre ate breve',
+    'Prezado senhor venho por meio desta informar que o combinado fica mantido para a semana que vem conforme a nossa conversa de ontem ' +
+      'na portaria do predio e agradeco a atencao de sempre ate breve']],
+  ['A mesma carta com duas leituras só continua indo para o leitor de canhoto (a leitura segue, e a terceira decide)', 'cartao',
+    ['Prezado senhor ELO venho por meio desta informar que o combinado fica mantido VERO para a semana que vem ELO conforme a nossa conversa de ontem ' +
+      'na portaria do predio e agradeco a atencao de sempre ate breve',
+    'Prezado senhor venho por meio desta informar que o combinado fica mantido para a semana que vem conforme a nossa conversa de ontem ' +
+      'na portaria do predio e agradeco a atencao de sempre ate breve']],
+  ['Canhoto apagado que só uma leitura de três leu direito, com três sinais diferentes, continua canhoto', 'cartao',
+    ['LOJA EXEMPLO COMERCIO LTDA\nRUA EXEMPLO 100 CENTRO\nVIA CLIENTE\nCREDITO A VISTA\nVISA\nVALOR: 35,00\nNSU 000000 AUT 000000\n10/03/2026 12:30\n' +
+      'OBRIGADO PELA PREFERENCIA VOLTE SEMPRE GUARDE ESTE PAPEL PARA CONFERIR A SUA COMPRA DEPOIS COM CALMA',
+    'LOIA EXEMPIO COMERCIO LIDA\nRUA EXEMPIO 100 CENIRO\nVlA CLlENIE\nCREDlIO A VlSIA\nVlSA\nVAIOR 35,00\nNSD 000000 ADT 000000\n10/03/2026 12:30\n' +
+      'OBRIGADO PEIA PREFERENCIA VOLIE SEMPRE GUARDE ESIE PAPEL PARA CONFERIR A SUA COMPRA DEPOIS COM CALMA',
+    'LOIA EXEMPIO COMERCIO LIDA\nRUA EXEMPIO 100 CENIRO\nVlA CLlENIE\nCREDlIO A VlSIA\nVlSA\nVAIOR 35,00\nNSD 000000 ADT 000000\n10/03/2026 12:30\n' +
+      'OBRIGADO PEIA PREFERENCIA VOLIE SEMPRE GUARDE ESIE PAPEL PARA CONFERIR A SUA COMPRA DEPOIS COM CALMA']],
   ['Nota de serviço da prefeitura vai para o leitor de nota, não para conta de restaurante (hoje falha: cai em conta)', 'nfce',
     'PREFEITURA DO MUNICÍPIO DE EXEMPLO\nNOTA FISCAL DE SERVIÇOS ELETRÔNICA - NFS-e\nCódigo de verificação ABCD-EFGH\nPRESTADOR DE SERVIÇOS\n' +
     'Empresa Exemplo Ltda\nTOMADOR DE SERVIÇOS\nPessoa jurídica\nDISCRIMINAÇÃO DOS SERVIÇOS\nManutenção mensal\nVALOR TOTAL DO SERVIÇO R$ 300,00', 2]
