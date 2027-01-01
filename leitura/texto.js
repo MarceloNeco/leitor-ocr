@@ -201,11 +201,17 @@
     });
     if (forte) return forte;
     let best = 'livre', bestScore = 2;   // fewer than 3 signs: free text
-    // Num papel comprido, com três leituras ou mais, a marca própria vista numa leitura só, com menos de três sinais
-    // diferentes, é engano dessa leitura ("VERO" e "ELO" soltos numa leitura ruim de uma folha escrita à mão não fazem
-    // dela um canhoto). Com duas leituras ainda não dá para saber qual delas errou: o tipo fica, e a leitura segue
-    const engano = t => textos.length >= 3 && t.proprios && textos.some(x => (x.match(/\S+/g) || []).length > 25)
-      && distintos(text, t) < 3 && !proprioFirme(textos, t);
+    // Num papel comprido (mais de 150 palavras numa leitura), com três leituras ou mais, a marca própria vista numa
+    // leitura só, com menos de três sinais diferentes e nenhum sinal lido em todas as leituras, é engano dessa leitura
+    // ("VERO" e "ELO" soltos numa leitura ruim de uma folha escrita à mão não fazem dela um canhoto). O canhoto de
+    // verdade em que a marca saiu certa numa leitura só é curto, ou tem um sinal (débito, crédito) nas leituras todas,
+    // e continua canhoto. Com duas leituras ainda não dá para saber qual delas errou: o tipo fica, e a leitura segue
+    const emTodas = t => {
+      const vistos = textos.map(x => new Set((x.match(t.sinais) || []).map(igual)));
+      return [...vistos[0]].some(s => vistos.every(v => v.has(s)));
+    };
+    const engano = t => textos.length >= 3 && t.proprios && textos.some(x => (x.match(/\S+/g) || []).length > 150)
+      && distintos(text, t) < 3 && !proprioFirme(textos, t) && !emTodas(t);
     L.detectaveis().forEach(key => {
       const score = engano(L.leitores[key]) ? 0 : pontos(text, L.leitores[key]);
       if (score > bestScore) { best = key; bestScore = score; }
