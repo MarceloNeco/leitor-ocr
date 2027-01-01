@@ -164,7 +164,7 @@
   // conta) são procurados antes e têm a vez, porque eles leem o valor.
   const SINAIS = {
     transferencia: /\bPIX\b|COMPROVANTE DE TRANSA[CÇ][AÃ]O|TRANSFER[EÊ]NCIA (?:EFETUADA|REALIZADA|ENVIADA)|TIPO DE TRANSFER[EÊ]NCIA|CHAVE PIX|ID DA TRANSA[CÇ][AÃ]O|\bTED\b|CONTA DEBITADA|QUEM RECEBEU|QUEM PAGOU|\bE2E\b|FAVORECIDO|RECEBEDOR|INSTITUI[CÇ][AÃ]O|AG[EÊ]NCIA|AUTENTICA[CÇ][AÃ]O/g,
-    boleto: /LINHA DIGIT[AÁ]VEL|BENEFICI[AÁ]RIO|NOSSO N[UÚ]MERO|PAG[AÁ]VEL (?:EM|PREFERENCIAL)|C[OÓ]D(?:IGO)?\.? DO BANCO|VENCIMENTO|CEDENTE|SACADO|AUTENTICA[CÇ][AÃ]O MEC|FICHA DE COMPENSA|RECIBO DO PAGADOR/g,
+    boleto: /LINHA DIGIT[AÁ]VEL|BENEFICI[AÁ]RIO|NOSSO N[UÚ]MERO|PAG[AÁ]VEL (?:EM|PREFERENCIAL)|C[OÓ]D(?:IGO)?\.? DO BANCO|VENCIMENTO|CEDENTE|SACADO|AUTENTICA[CÇ][AÃ]O MEC|FICHA DE COMPENSA|RECIBO DO PAGADOR|\bBOLETO\b|\bPAGADOR\b/g,
     consumo: /\bENEL\b|SABESP|COMG[AÁ]S|CONSIGAZ|\bCPFL\b|CEMIG|COPEL|CELESC|ULTRAGAZ|\bKWH\b|CONSUMO|LEITURA (?:ATUAL|ANTERIOR)|MEDIDOR|BANDEIRA TARIF|FATURA DE (?:ENERGIA|[AÁ]GUA|G[AÁ]S)|CONTA DE (?:LUZ|[AÁ]GUA|G[AÁ]S)|BANDA LARGA|FIBRA [OÓ]PTICA/g,
     imposto: /\bIPVA\b|\bIPTU\b|\bIRPF\b|\bITBI\b|\bDARF\b|\bGARE\b|GUIA DE (?:RECOLHIMENTO|ARRECADA)|SECRETARIA DA FAZENDA|EXERC[IÍ]CIO|IMPOSTO|LAN[CÇ]AMENTO TRIBUT|RENAVAM/g,
     multa: /AUTO DE INFRA[CÇ][AÃ]O|NOTIFICA[CÇ][AÃ]O DE (?:AUTUA|PENALIDADE)|INFRA[CÇ][AÃ]O|RENAINF|ENQUADRAMENTO|VELOCIDADE (?:MEDIDA|PERMITIDA|CONSIDERADA)|RADAR|PONTOS NA CNH|\bAIT\b/g,
@@ -226,12 +226,29 @@
     recado: /\bRECADO\b|\bBILHETE\b|LEMBRETE|N[AÃ]O ESQUECER|LIGAR PARA/g
   };
 
+  // As marcas que são só do tipo. Sem nenhuma delas, as outras palavras dele não contam, por mais que se repitam
+  // (pontos(), em leitura/texto.js): "agência" e "conta corrente" estão no comprovante de Pix e no boleto pago, e
+  // não só no extrato; "paciente" e "CRM" estão em todo papel de médico, e receita é a que traz remédio e dose
+  const PROPRIOS = {
+    transferencia: /\bPIX\b|COMPROVANTE DE TRANSA[CÇ][AÃ]O|TRANSFER[EÊ]NCIA (?:EFETUADA|REALIZADA|ENVIADA)|TIPO DE TRANSFER[EÊ]NCIA|CHAVE PIX|ID DA TRANSA[CÇ][AÃ]O|\bTED\b|QUEM RECEBEU|QUEM PAGOU|\bE2E\b|FAVORECIDO|RECEBEDOR/,
+    extrato: /EXTRATO|SALDO (?:ANTERIOR|DO DIA|EM CONTA|(?:TOTAL )?DISPON)|LAN[CÇ]AMENTOS/,
+    'receita-medica': /USO (?:ORAL|CONT[IÍ]NUO|T[OÓ]PICO|INTERNO|EXTERNO)|POSOLOGIA|\bTOMAR\b|COMPRIMIDOS?|C[AÁ]PSULAS?|\bGOTAS\b|AO DIA|EM \d+ HORAS|A CADA \d+ ?H|MANIPULA|\d\s?(?:MG|MCG|ML)(?![\/A-Z])/
+  };
+
+  // O título do papel. Quando nenhum outro tipo foi reconhecido, a folha que se diz receita continua receita, mesmo
+  // sem o remédio lido (letra à mão); com outro tipo reconhecido (pedido de exame, atestado), vale o outro
+  const TITULOS = {
+    'receita-medica': /RECEITU[AÁ]RIO|RECEITA M[EÉ]DICA|PRESCRI[CÇ][AÃ]O/
+  };
+
   const tipos = { auto: t('auto', 'Não sei, descobrir', 'I don’t know, find out', { familia: 'auto' }) };
   familias.forEach(f => f.tipos.forEach(x => {
     x.familia = f.id;
     if (!x.privacidade && f.privacidade) x.privacidade = f.privacidade;
     if (!x.apps && f.apps) x.apps = f.apps;
     if (SINAIS[x.id]) x.sinais = SINAIS[x.id];
+    if (PROPRIOS[x.id]) x.proprios = PROPRIOS[x.id];
+    if (TITULOS[x.id]) x.titulo = TITULOS[x.id];
     tipos[x.id] = x;
   }));
 

@@ -77,9 +77,15 @@ const CASOS = [
     'Dr. Fulano de Tal CRM 00000 RQE 0000', 2],
   ['Relatório médico sem remédio não é receita nem ingresso (hoje falha: cai em receita)', 'livre',
     'RELATÓRIO MÉDICO\nPaciente: Beltrano Exemplo\nPaciente em acompanhamento no setor de cardiologia desde 2024.\n' +
-    'O paciente passou pelo setor de imagem. Sem queixas.\nDr. Fulano de Tal CRM 00000', 2],
+    'O paciente passou pelo setor de imagem e fez os exames de rotina, sem alteração. Sem queixas no momento.\n' +
+    'Segue em acompanhamento a cada seis meses, com retorno marcado.\nDr. Fulano de Tal CRM 00000', 2],
   ['Receita de verdade, com remédio e dose, continua receita', 'receita-medica',
     'RECEITUÁRIO\nPaciente: Beltrano Exemplo\nUso oral\nRemédio Exemplo 500 mg\nTomar 1 comprimido a cada 8 horas por 7 dias\nDr. Fulano de Tal CRM 00000', 2],
+
+  ['Receita com o remédio em letra de mão (só o cabeçalho e o CRM saem) continua receita', 'receita-medica',
+    'PRESCRIÇÃO\nDr. Fulano de Tal\nCRM 00000\nClínica Exemplo, Rua Exemplo 100', 2],
+  ['Pedaço de cupom só com a faixa dos tributos continua cupom fiscal', 'nfce',
+    'R$ 2,10 TRIBUTOS TOTAIS INCIDENTES (LEI FEDERAL 12.741/2012)\nTRIBUTOS CF. LC 000/0000: R$ 0,50', 3],
 
   // ---- Guardas: os papéis de dinheiro continuam no leitor de dinheiro
   ['Canhoto de cartão continua canhoto', 'cartao',

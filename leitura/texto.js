@@ -146,11 +146,18 @@
   // with an amount in big letters read on its own (grandes) is a money
   // paper even when few of its words were read: the money reader with the
   // most signs, or a card slip.
+  // Quantos sinais de um tipo o papel tem. O tipo pode dizer quais marcas são só dele ("proprios"): sem nenhuma
+  // delas as palavras comuns ("rede", "serviço", "paciente", "agência") não contam, por mais que se repitam (o app
+  // relê o mesmo papel de 2 a 6 vezes e soma tudo, e uma palavra comum repetida virava três sinais)
+  const pontos = (text, t) => (t.proprios && text.search(t.proprios) < 0) ? 0 : (text.match(t.sinais) || []).length;
+  // Quantos sinais diferentes (a mesma palavra repetida é um só)
+  const distintos = (text, t) => new Set((text.match(t.sinais) || []).map(x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' '))).size;
+
   function detectDocType(readings, grandes = []) {
     const text = readings.map(r => r.text).join('\n').toUpperCase();
     if (valorGrande(grandes, 3)) {
       const dinheiro = ['cartao', 'conta', 'nfce'].filter(k => L.leitores[k]);
-      const sinais = dinheiro.map(k => (text.match(L.leitores[k].sinais) || []).length);
+      const sinais = dinheiro.map(k => pontos(text, L.leitores[k]));
       const melhor = dinheiro[sinais.indexOf(Math.max(...sinais))];
       if (sinais.some(n => n > 0) && detectDocType(readings) === 'livre') return melhor;
     }
@@ -168,31 +175,39 @@
     // A card bill or a condo's financial report talks about credit and debit
     // all the time, like a card slip, but no slip says "pagamento mínimo" or
     // "posição financeira": with 6 or more of their own signs, they come
-    // before the money readers (and have no single amount)
+    // before the money readers (and have no single amount). Três sinais diferentes, pelo menos: a nota fiscal que
+    // cita "apólice" e "segurado" nos dados adicionais não é uma apólice
     let forte = null, forteScore = 5;
     L.catalogo.comSinais().forEach(t => {
-      const score = t.forte ? (text.match(t.sinais) || []).length : 0;
-      if (score > forteScore) { forte = t.id; forteScore = score; }
+      const score = t.forte ? pontos(text, t) : 0;
+      if (score > forteScore && distintos(text, t) >= 3) { forte = t.id; forteScore = score; }
     });
     if (forte) return forte;
     let best = 'livre', bestScore = 2;   // fewer than 3 signs: free text
     L.detectaveis().forEach(key => {
-      const score = (text.match(L.leitores[key].sinais) || []).length;
+      const score = pontos(text, L.leitores[key]);
       if (score > bestScore) { best = key; bestScore = score; }
     });
     // A via da cozinha de um pedido de entrega fala de crédito e de bandeira como um canhoto de cartão, mas
     // traz a conta do pedido (total do pedido, taxas, o que foi pago): é conta (leitores/conta.js). O cupom
     // fiscal que cita o pedido continua cupom fiscal
     if (best !== 'nfce' && L.leitores.conta && L.leitores.conta.reconhece(text)) return 'conta';
-    if (best !== 'livre') return best;
-    // No money reader recognized the paper (they come first, because they
-    // read the amount): the other types of the catalog by their own signs, so
-    // the category is found even before each type has its own reader
+    // The other types of the catalog by their own signs, so the category is found even before each type has its
+    // own reader. Num papel com bastante texto, uma palavra só, repetida, não decide ("setor" não faz de um
+    // relatório um ingresso); no papel curto (visor, placa, etiqueta) ela é tudo o que há
+    const curto = Math.max(0, ...readings.map(r => (r.text.match(/\S+/g) || []).length)) <= 25;
+    let outro = null, outroScore = 2;
     L.catalogo.comSinais().forEach(t => {
-      const score = (text.match(t.sinais) || []).length;
-      if (score > bestScore) { best = t.id; bestScore = score; }
+      const score = pontos(text, t);
+      if (score > outroScore && (curto || distintos(text, t) >= 2)) { outro = t; outroScore = score; }
     });
-    return best;
+    // The money readers come first, because they read the amount. Mas o tipo do catálogo que tem o dobro dos sinais,
+    // de três jeitos diferentes, ganha deles: o exame e o manual que esbarram em duas ou três palavras de conta ou
+    // de canhoto não são papel de dinheiro
+    if (best !== 'livre' && !(outro && outroScore >= 2 * bestScore && distintos(text, outro) >= 3)) return best;
+    // Nenhum tipo reconhecido: o papel que traz o título de um tipo ("receituário") e três sinais dele é desse tipo
+    if (!outro) outro = L.catalogo.comSinais().find(t => t.titulo && text.search(t.titulo) >= 0 && (text.match(t.sinais) || []).length > 2);
+    return outro ? outro.id : 'livre';
   }
 
   // A data de uma compra (canhoto, cupom, conta: leitores com dataDaCompra) não é futura nem de mais de
