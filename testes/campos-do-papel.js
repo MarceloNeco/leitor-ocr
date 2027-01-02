@@ -45,6 +45,8 @@ const VELHA = (() => {
 })();
 const CUPOM_DE = data => CUPOM.replace('10/03/2026', data);
 const PIX_DE = data => 'BANCO EXEMPLO\nComprovante de transferência Pix\nValor R$ 150,00\nData do pagamento ' + data + '\nQuem recebeu\nNome: Fulano Exemplo\nID da transação E000';
+// a tela do app do banco depois de pagar um boleto: o valor sozinho na linha, em letra grande, e o rótulo embaixo
+const TELA_BANCO = valor => 'pagamento realizado\n' + valor + '\nvalor pago via boleto\npara\nCondomínio Exemplo\nde\nFulano de Tal\nrealizado em\n09/03/2026 às 17:02:12\nver comprovante';
 // o texto que veio de um arquivo (PDF com texto): exato, uma leitura só
 const lerArquivo = (tipo, texto) => {
   const r = L.texto.buildResult([Object.assign(leitura(texto, undefined), { exato: true })], tipo, [], 0, [], []);
@@ -163,6 +165,25 @@ const CASOS = [
     () => duas('cartao', 'VIA CLIENTE\nPADARIA NASCIMENTO 10/03/2026 12:30\nVALOR: 35,00'), r => r.data === '10/03/2026'],
   ['Nascimento e emissão na mesma linha: vale a de emissão',
     () => duas('livre', 'FICHA\nNascimento: 12/05/1980 Emissão: 10/03/2026'), r => r.data === '10/03/2026'],
+
+  // ---- Tela do app do banco (treino de 02/01/2027): o valor fica sozinho na linha, em letra grande, e o "R$" dele sai
+  // como símbolo numa das leituras; o valor ficava em dúvida com o número certo lido duas vezes
+  ['Tela de boleto pago: o valor com "R$" numa leitura e sozinho na linha, com o "R$" ilegível, na outra: o valor aparece (hoje falha: fica em dúvida)',
+    () => ler('boleto', TELA_BANCO('R$ 480,00'), TELA_BANCO('& “* 480,00')), r => r.valor === 480],
+  ['Tela de transferência: o valor com "R$" numa leitura e sozinho na linha na outra: o valor aparece (hoje falha: fica em dúvida)',
+    () => ler('transferencia', 'Transferência realizada\nR$ 150,00\npara\nFulano de Tal\n10/03/2026 às 14:22', 'Transferência realizada\n150,00\npara\nFulano de Tal\n10/03/2026 às 14:22'), r => r.valor === 150],
+  ['Tela de boleto pago: a outra leitura leu o número sozinho com um dígito diferente: continua em dúvida',
+    () => ler('boleto', TELA_BANCO('R$ 480,00'), TELA_BANCO('& “* 430,00')), r => r.valor === null],
+  ['Tela de boleto pago: na outra leitura o número não está sozinho na linha: continua em dúvida',
+    () => ler('boleto', TELA_BANCO('R$ 480,00'), TELA_BANCO('protocolo 480,00 de 3')), r => r.valor === null],
+  ['Tela de boleto pago: a outra leitura achou outro valor dela: continua em dúvida',
+    () => ler('boleto', TELA_BANCO('R$ 480,00'), TELA_BANCO('480,00') + '\nvalor do documento R$ 500,00'), r => r.valor === null],
+  ['Tela de boleto pago: uma terceira leitura achou outro valor: continua em dúvida',
+    () => ler('boleto', TELA_BANCO('R$ 480,00'), TELA_BANCO('480,00'), TELA_BANCO('R$ 430,00')), r => r.valor === null],
+  ['Tela de boleto pago lida duas vezes do mesmo jeito: uma leitura não confirma a outra',
+    () => { const r = L.texto.buildResult([leitura(TELA_BANCO('R$ 480,00'), 1), leitura(TELA_BANCO('480,00'), 1)], 'boleto', [], 0, [], []); return { valor: r.valor }; }, r => r.valor === null],
+  ['Cupom: o total numa leitura e o mesmo número sozinho na linha na outra não basta (no cupom há muitos números soltos): continua em dúvida, como antes',
+    () => ler('nfce', CUPOM, 'MERCADO EXEMPLO\nCUPOM FISCAL\nARROZ 5KG 1\n25,00\nFEIJAO 1KG 1\n10,00\n35,00\n10/03/2026 12:30'), r => r.valor === null],
 
   // ---- Nome da loja: o rótulo de um quadro do papel nunca é o nome (melhoria 2)
   ['"Prestador de serviços" é o nome de um quadro da nota, não o da loja (hoje falha: vira o nome)',
