@@ -265,11 +265,21 @@
   // traço: com pontos é pedaço de CNPJ ou de número de lei
   const MESES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
   // A data por extenso ("10 de março de 2026", no fecho da carta, do atestado, do recibo e do contrato) vira
-  // "10/03/2026". O nome do mês vale com uma letra trocada pela leitura, se só um mês serve. Fica como está a data
-  // de uma lei citada na linha e a de nascimento ("nascido em..."). extenso (um Set, opcional) recebe as datas
-  // por extenso que abrem a linha ou vêm logo depois da cidade: é a linha da data do papel (ver parseDocument)
+  // "10/03/2026". O nome do mês vale com uma letra trocada pela leitura, se só um mês serve. Só vira data a que é a
+  // data do papel: a que abre a linha, ou vem logo depois da cidade ou de um rótulo ("Cidade Exemplo, 10 de...",
+  // "Cidade Exemplo, em 10 de...", "Data: 10 de..."), com até 40 letras antes e nenhum número. A data no meio de uma
+  // frase fica como está, texto: a ligada por uma preposição ("nasceu em...", "fundada em...", "no dia...", "até...",
+  // e a de uma lei, mesmo quebrada em duas linhas: "de 11 de setembro de 1990") e a de uma linha que fala de lei,
+  // nascimento, fundação, validade, vencimento, prazo, promoção ou sorteio (revisão independente da 0.9.23).
+  // extenso (um Set, opcional) recebe as datas que viraram número: é a linha da data do papel (ver parseDocument)
   const NOMES = ['JANEIRO', 'FEVEREIRO', 'MARCO', 'ABRIL', 'MAIO', 'JUNHO', 'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'];
-  const SEM_DATA = /\b(?:LEI|DECRETO|RESOLU[CÇ][AÃ]O|PORTARIA|MEDIDA PROVIS[OÓ]RIA|INSTRU[CÇ][AÃ]O NORMATIVA)\b|\bNASCID[OA]\b[^\n]{0,12}$|\bNASCIMENTO\b[^\n]{0,12}$/;
+  const SEM_DATA = /\b(?:LEI|DECRETO|RESOLU[CÇ][AÃ]O|PORTARIA|MEDIDA PROVIS[OÓ]RIA|INSTRU[CÇ][AÃ]O NORMATIVA|NASC\w*|FUNDAD[OA]S?|V[AÁ]LID[OA]S?|VALIDADE|VENCIMENTO|PRAZO|SORTEIO|PROMO[CÇ]\w*|DESDE)\b/;
+  const LIGADA = /(,?)\s*\b(EM|DIA|DE|D[OA]|AT[EÉ]|AOS?|N[OA])\W*$/;
+  const fechoDoPapel = linha => {
+    if (!/^[^\d\n]{0,40}$/.test(linha) || SEM_DATA.test(linha)) return false;
+    const fim = linha.match(LIGADA);
+    return !fim || (fim[1] === ',' && fim[2] === 'EM');
+  };
   function mesEmNumero(texto, extenso = null) {
     return texto.replace(/\b(\d{2})([\/-])([A-Z0-9]{3})\2(\d{2}|\d{4})\b/g, (tudo, d, sep, m, a) => {
       const serve = MESES.includes(m) ? [m] : MESES.filter(mes => [0, 1, 2].filter(i => mes[i] === m[i]).length === 2);
@@ -278,9 +288,9 @@
       const nome = m.replace('Ç', 'C');
       const serve = NOMES.includes(nome) ? [nome] : NOMES.filter(n => n.length === nome.length && [...n].filter((c, i) => c !== nome[i]).length === 1);
       const linha = inteiro.slice(inteiro.lastIndexOf('\n', pos) + 1, pos) + antes;
-      if (serve.length !== 1 || SEM_DATA.test(linha)) return tudo;
+      if (serve.length !== 1 || !fechoDoPapel(linha)) return tudo;
       const data = `${d.padStart(2, '0')}/${String(NOMES.indexOf(serve[0]) + 1).padStart(2, '0')}/${a}`;
-      if (extenso && /^[^\d\n]{0,40}$/.test(linha)) extenso.add(data);
+      if (extenso) extenso.add(data);
       return antes + data;
     });
   }
@@ -342,6 +352,12 @@
   const SOZINHO = /^[^\dA-Za-zÀ-ÿ]{0,6}(?:[A-Za-z]{1,2}[^\dA-Za-zÀ-ÿ]{0,3})?(\d{1,3}(?:\.\d{3})*,\d{2})[^\dA-Za-zÀ-ÿ]{0,3}$/;
   const sozinhos = text => String(text || '').split('\n').map(l => (l.trim().match(SOZINHO) || [])[1]).filter(Boolean).map(v => parseFloat(v.replace(/\./g, '').replace(',', '.')));
 
+  // Todo número escrito como dinheiro no texto (com centavos, ou com "R$" e ponto de milhar), nas linhas que o leitor
+  // não manda pular: para saber se o papel traz um valor maior que o total achado (def.maior, em decidirValor)
+  const valoresDoTexto = (text, def) => String(text || '').toUpperCase().split('\n').filter(l => !(def.ignorar && def.ignorar.test(l)))
+    .flatMap(l => (l.match(/\d{1,3}(?:\.\d{3})+,\d{2}(?!\d)|\d+,\d{2}(?!\d)|R\$\s?\d{1,3}(?:\.\d{3})+(?![\d,])/g) || []))
+    .map(v => parseFloat(v.replace(/[^\d,]/g, '').replace(',', '.')));
+
   function decidirValor(readings, tipo, grandes = []) {
     const regular = agreedValue(readings, tipo);
     const forte = valorGrande(grandes, 3), fraco = valorGrande(grandes, 2);
@@ -349,10 +365,16 @@
     // O recibo e o orçamento têm um valor só (def.unico). Outro valor diferente em qualquer leitura (o total do
     // serviço e o sinal recebido, duas opções de orçamento, um dígito lido errado) deixa o campo vazio, com todos
     // como opção; e sem duas leituras de acordo não vale o número em letra grande, que num orçamento é qualquer preço
-    if (L.tipo(tipo).unico) {
+    // O total do orçamento é o maior valor do papel (def.maior): com um valor maior em qualquer linha que o leitor
+    // não manda pular ("total de materiais" ao lado de "valor final", "total de horas" ao lado do preço), o total
+    // achado é um parcial, e o campo fica vazio com os dois como opção (revisão independente da 0.9.23)
+    const def = L.tipo(tipo);
+    if (def.unico) {
       const outros = [...new Set(readings.flatMap(r => parseDocument(r.text, tipo).candidatos.map(c => c.num)))].filter(n => n !== regular);
       if (regular === null) return { valor: null, fonte: null };
-      return outros.length ? { valor: null, fonte: null, opcoes: [regular].concat(outros) } : { valor: regular, fonte: 'leituras' };
+      const maiores = def.maior ? [...new Set(readings.flatMap(r => valoresDoTexto(r.text, def)))].filter(n => n > regular && !outros.includes(n)) : [];
+      const duvida = outros.concat(maiores);
+      return duvida.length ? { valor: null, fonte: null, opcoes: [regular].concat(duvida) } : { valor: regular, fonte: 'leituras' };
     }
     // two readings agree, but another reading of the same paper has an amount
     // one digit away (a cupom: "A PAGAR 108,47" twice, "MASTER CREDITO 108,42"):
@@ -378,12 +400,14 @@
     // A tela do app do banco põe o valor sozinho na linha, em letra grande, e o "R$" dele sai como símbolo numa das
     // leituras. O valor que uma leitura achou (com "R$" ou palavra) e que outra, feita de outro jeito e sem valor
     // nenhum dela, leu igual sozinho na linha foi lido duas vezes. Só nos leitores que pedem (def.sozinho: os
-    // comprovantes de banco, de poucos números), e só quando nenhuma leitura achou outro valor
+    // comprovantes de banco, de poucos números), e só quando nenhuma leitura achou outro valor, nem como candidato
+    // nem sozinho na linha (o valor pago com juros ao lado do valor do documento; o mesmo valor com o milhar na frente)
     if (L.tipo(tipo).sozinho && !fraco) {
       const ps = readings.map(r => parseDocument(r.text, tipo).candidatos[0]);
       const achados = [...new Set(ps.filter(Boolean).map(c => c.num))];
       const x = achados.length === 1 ? achados[0] : null;
-      const visto = x !== null && readings.some((a, i) => ps[i] && readings.some((b, j) => !ps[j] && outroJeito(a, b) && sozinhos(b.text).includes(x)));
+      const soOEle = readings.every(r => sozinhos(r.text).every(v => v === x));
+      const visto = x !== null && soOEle && readings.some((a, i) => ps[i] && readings.some((b, j) => !ps[j] && outroJeito(a, b) && sozinhos(b.text).includes(x)));
       if (visto) return { valor: x, fonte: 'leituras' };
     }
     return forte ? { valor: forte.valor, fonte: 'grande' } : { valor: null, fonte: null };
@@ -426,7 +450,10 @@
     // Papel antigo: a data de mais de cinco anos que duas leituras feitas de jeitos diferentes leram igual (ou que
     // veio no texto exato de um arquivo) é a do papel, e as leituras são refeitas contando com ela. Antes o cupom
     // de 2021 saía com o ano atual, e o comprovante de Pix de 2021 saía sem data
-    const antigas = new Set(readings.flatMap((r, i) => parsed[i].velhas.filter(d => r.exato || readings.some((q, j) => j !== i && parsed[j].velhas.includes(d) && outroJeito(r, q)))));
+    // Se alguma leitura traz uma data de agora com o ano como está escrito, o papel é de agora: a data antiga é outra
+    // coisa ("contrato de...") ou é o ano mal lido ("2020" no lugar de "2026"), e fica como antes
+    const deAgora = parsed.some(p => p.anosLidos.length);
+    const antigas = new Set(deAgora ? [] : readings.flatMap((r, i) => parsed[i].velhas.filter(d => r.exato || readings.some((q, j) => j !== i && parsed[j].velhas.includes(d) && outroJeito(r, q)))));
     if (antigas.size) parsed = readings.map(r => parseDocument(r.text, tipo, antigas));
     // A value carried by a code with check digits (boleto) is exact and wins
     const codigo = def.exato ? def.exato(readings, codes) : null;
@@ -634,10 +661,12 @@
       // "Nasc.:", "DN:"), na mesma linha ou sozinha na linha de baixo. O sobrenome e a loja "Nascimento" não são rótulo
       const antes = line.slice(0, dm.index - lineStart);
       const acima = textDatas.slice(textDatas.lastIndexOf('\n', lineStart - 2) + 1, Math.max(0, lineStart - 1));
-      if (NASCIMENTO.test(antes) || (/^\W*$/.test(antes) && NASCIMENTO.test(acima))) continue;
-      // a data sozinha na linha, logo abaixo de um rótulo que começa com "data" e não traz número (a tela do app do
-      // banco: "data da transferência" numa linha, a data na de baixo), vale como a data com o rótulo na mesma linha
-      const rotulada = /^\W*$/.test(antes) && /^\W*DATA\b[^\d\n]{0,40}$/.test(acima);
+      // "cliente desde 10/05/2010", "estabelecimento desde...": não é a data do papel
+      if (NASCIMENTO.test(antes) || (/^\W*$/.test(antes) && NASCIMENTO.test(acima)) || /\bDESDE\W*$/.test(antes)) continue;
+      // a data sozinha na linha, logo abaixo do rótulo da data do próprio acontecimento (a tela do app do banco:
+      // "data da transferência" numa linha, a data na de baixo), vale como a data com o rótulo na mesma linha.
+      // "data de vencimento", "data de validade" e "data do agendamento" em cima não contam
+      const rotulada = /^\W*$/.test(antes) && /^\W*DATA(?: E HORA)?(?: D[AEO] (?:TRANSFER[EÊ]NCIA|PAGAMENTO|COMPRA|OPERA[CÇ][AÃ]O|TRANSA[CÇ][AÃ]O|EMISS[AÃ]O|VENDA))?\W*$/.test(acima);
       dates[key] = (dates[key] || 0) + (/EMISS|\bDATA\b|COMPRA|VENDA|PAGAMENTO/.test(line) || rotulada || fecho.has(`${dm[1]}/${dm[2]}/${yr}`) ? 2 : 1);
     }
     const dateKeys = Object.keys(dates).sort((a, b) => dates[b] - dates[a]);
@@ -708,6 +737,9 @@
   // ignorados (um Set, opcional) recebe os números das linhas que nunca trazem o valor (ver as opções
   // em buildResult).
   function findMoney(lines, def, ignorados = null) {
+    // O recibo e o orçamento (def.unico) passam de 100 mil (um carro, uma reforma); nos outros papéis um número
+    // desse tamanho é código lido como dinheiro
+    const teto = def.unico ? 100000000 : 100000;
     const seen = {};
     let lineNo = 0;
     const add = (num, score) => {
@@ -730,7 +762,7 @@
         const baixo = lines[idx + 1] || '';
         const m = !/%/.test(baixo) && !(def.ignorar && def.ignorar.test(baixo)) && baixo.match(/(?:^|[^\d.,\/-])(\d{1,3}(?:[.,]\d{3})*)[.,](\d{2})\W*$/);
         const num = m ? parseFloat(m[1].replace(/[.,]/g, '') + '.' + m[2]) : 0;
-        if (num > 0 && num < 100000) add(num, 3 + (/R\$/.test(line) ? 4 : 0));
+        if (num > 0 && num < teto) add(num, 3 + (/R\$/.test(line) ? 4 : 0));
       }
       const fora = !!(def.ignorar && def.ignorar.test(line)) && !(def.total && def.total(line, lines));
       if (fora && !ignorados) return;
@@ -751,7 +783,7 @@
         // números que a leitura pôs lado a lado, e a opção saía com um milhar colado na frente do valor)
         if (!m[1] && /\s/.test(m[2])) continue;
         const num = parseFloat(m[2].replace(/[.,\s]/g, '') + '.' + m[3]);
-        if (!(num > 0 && num < 100000)) continue;
+        if (!(num > 0 && num < teto)) continue;
         if (fora) { ignorados.add(num); continue; }
         if (def.exigePalavra && !keyword) continue;   // cupom: "R$" sozinho não basta (ver leitores/nfce.js)
         found = true;
@@ -759,8 +791,9 @@
       }
       if (fora) return;
       // "R$42086" (vírgula perdida na leitura): só vale com palavra-chave
-      // na linha, e ainda precisa de outra leitura concordando
-      if (!found && keyword) {
+      // na linha, e ainda precisa de outra leitura concordando. No recibo e no orçamento (def.unico) não vale:
+      // neles o valor redondo é escrito sem centavos ("R$ 1500"), e a regra fazia dele 15,00 nas duas leituras
+      if (!found && keyword && !def.unico) {
         // "R$ 276 49": a vírgula lida como espaço; os centavos são os dois dígitos depois do espaço
         // (antes a regra de baixo pegava só o "276" e dava 2,76, igual em três leituras)
         const spaced = clean.match(/R\$\s?(\d{1,5})\s(\d{2})(?![\d.,])/);

@@ -167,7 +167,11 @@
   // cabem até três sinais que não são letra (a marca de um item, a sujeira de uma foto)
   const SECAO_DE_LAUDO = '^[^A-ZÀ-Ú\\d\\n]{0,3}(?:AN[AÁ]LISE|CONCLUS[AÃ]O|OPINI[AÃ]O|IMPRESS[AÃ]O(?: DIAGN[OÓ]STICA)?|COMENT[AÁ]RIOS?|T[EÉ]CNICA|ACHADOS)' +
     '[ \\t]*(?::(?![ \\t]*\\d)|$)';
-  const COMPROVANTE = 'COMPROVANTE DE PAGAMENTO|PAGAMENTO (?:REALIZADO|EFETUADO)|VALOR PAGO|DATA D[EO] PAGAMENTO|DADOS DO PAGAMENTO|CONTA DEBITADA';
+  // As três primeiras são de comprovante de banco; "valor pago", "data do pagamento" e "dados do pagamento" estão
+  // também no recibo de aluguel e no demonstrativo de salário, e só contam para a transferência, que exige uma marca
+  // própria (PROPRIOS); o boleto não tem marca própria, e com elas duas palavras comuns faziam um boleto
+  const COMPROVANTE_DE_BANCO = 'COMPROVANTE DE PAGAMENTO|PAGAMENTO (?:REALIZADO|EFETUADO)|CONTA DEBITADA';
+  const COMPROVANTE = COMPROVANTE_DE_BANCO + '|VALOR PAGO|DATA D[EO] PAGAMENTO|DADOS DO PAGAMENTO';
   const SINAIS = {
     // O comprovante do app do banco (de antes do Pix também): as palavras de qualquer comprovante de pagamento
     // (COMPROVANTE, mais abaixo) contam para os dois; com marca de transferência é transferência, sem ela é boleto
@@ -175,7 +179,7 @@
     transferencia: new RegExp('\\bPIX\\b|COMPROVANTE DE TRANS(?:A[CÇ][AÃ]O|FER[EÊ]NCIA)|TRANSFER[EÊ]NCIA (?:EFETUADA|REALIZADA|ENVIADA)|RESUMO DA TRANSFER[EÊ]NCIA|VALOR TRANSFERIDO|(?:^|\\n) *DATA DA TRANSFER[EÊ]NCIA *(?:\\n|$)' +
       '|TIPO DE TRANSFER[EÊ]NCIA|CHAVE PIX|ID DA TRANSA[CÇ][AÃ]O|\\bTED\\b|QUEM RECEBEU|QUEM PAGOU|\\bE2E\\b|FAVORECIDO|RECEBEDOR|INSTITUI[CÇ][AÃ]O|AG[EÊ]NCIA|AUTENTICA[CÇ][AÃ]O|' + COMPROVANTE, 'g'),
     boleto: new RegExp('LINHA DIGIT[AÁ]VEL|BENEFICI[AÁ]RIO|NOSSO N[UÚ]MERO|PAG[AÁ]VEL (?:EM|PREFERENCIAL)|C[OÓ]D(?:IGO)?\\.? DO BANCO|VENCIMENTO|CEDENTE|SACADO|AUTENTICA[CÇ][AÃ]O MEC' +
-      '|FICHA DE COMPENSA|RECIBO DO PAGADOR|\\bBOLETO\\b|C[OÓ]DIGO DE BARRAS|VALOR DO DOCUMENTO|' + COMPROVANTE, 'g'),
+      '|FICHA DE COMPENSA|RECIBO DO PAGADOR|\\bBOLETO\\b|C[OÓ]DIGO DE BARRAS|VALOR DO DOCUMENTO|' + COMPROVANTE_DE_BANCO, 'g'),
     consumo: /\bENEL\b|SABESP|COMG[AÁ]S|CONSIGAZ|\bCPFL\b|CEMIG|COPEL|CELESC|ULTRAGAZ|\bKWH\b|CONSUMO|LEITURA (?:ATUAL|ANTERIOR)|MEDIDOR|BANDEIRA TARIF|FATURA DE (?:ENERGIA|[AÁ]GUA|G[AÁ]S)|CONTA DE (?:LUZ|[AÁ]GUA|G[AÁ]S)|BANDA LARGA|FIBRA [OÓ]PTICA/g,
     imposto: /\bIPVA\b|\bIPTU\b|\bIRPF\b|\bITBI\b|\bDARF\b|\bGARE\b|GUIA DE (?:RECOLHIMENTO|ARRECADA)|SECRETARIA DA FAZENDA|EXERC[IÍ]CIO|IMPOSTO|LAN[CÇ]AMENTO TRIBUT|RENAVAM/g,
     multa: /AUTO DE INFRA[CÇ][AÃ]O|NOTIFICA[CÇ][AÃ]O DE (?:AUTUA|PENALIDADE)|INFRA[CÇ][AÃ]O|RENAINF|ENQUADRAMENTO|VELOCIDADE (?:MEDIDA|PERMITIDA|CONSIDERADA)|RADAR|PONTOS NA CNH|\bAIT\b/g,
