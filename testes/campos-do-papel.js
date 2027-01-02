@@ -45,6 +45,9 @@ const VELHA = (() => {
 })();
 const CUPOM_DE = data => CUPOM.replace('10/03/2026', data);
 const PIX_DE = data => 'BANCO EXEMPLO\nComprovante de transferência Pix\nValor R$ 150,00\nData do pagamento ' + data + '\nQuem recebeu\nNome: Fulano Exemplo\nID da transação E000';
+// recibo digitado e orçamento de marcenaria, inventados
+const RECIBO = valor => 'RECIBO\nDeclaro para os devidos fins que a profissional Fulana de Tal,\nportadora do CPF: 000.000.000-00, recebeu o pagamento de ' + valor + '\n(quatrocentos e oitenta reais) referente a realização de 10 sessões de fisioterapia\nCidade Exemplo, 10 de março de 2026';
+const ORCAMENTO = fim => 'ORÇAMENTO Nº 000123\nCliente: Fulano de Tal\nDescrição Qtd Unitário Total\nArmário de cozinha 1 R$ 8.000,00 R$ 8.000,00\nBancada 1 R$ 4.500,00 R$ 4.500,00\nValidade da proposta: 10 dias\n' + fim + '\nCondições de pagamento: a combinar';
 // o comprovante de transferência do app do banco: "valor" numa linha, o valor na de baixo, depois a data e de/para
 const COMPROVANTE_TRANSF = valor => 'valor\n' + valor + '\ndata da transferência\n05/03/2024\nde\nFulano de Tal\nagência 0001 conta 12345-6\npara\nBeltrana de Tal\nagência 0002 conta 7654321-0\nautenticação\n0A1B2C3D4E5F0A1B2C3D4E5F';
 // a tela do app do banco depois de pagar um boleto: o valor sozinho na linha, em letra grande, e o rótulo embaixo
@@ -192,6 +195,34 @@ const CASOS = [
     () => duas('livre', 'RELATÓRIO\nData de emissão: 05/03/2026\nO serviço começou no dia 10 de fevereiro de 2026 e terminou bem depois do previsto pela equipe.'), r => r.data === '05/03/2026'],
   ['"Maio" dentro de uma frase sem ano não vira data',
     () => duas('livre', 'AVISO\nAs 10 de maio de cada ano as portas fecham mais cedo.'), r => r.data === ''],
+
+  // ---- Recibo e orçamento (treino de 02/01/2027): os dois tipos eram lidos como texto, sem o campo Valor
+  ['Recibo digitado ("recebeu o pagamento de R$ ...", referente a): sai o valor e a data por extenso (hoje falha: sem valor)',
+    () => ler('recibo', RECIBO('R$480,00'), RECIBO('R$480,00')), r => r.valor === 480 && r.data === '10/03/2026'],
+  ['Recibo de bloco ("RECIBO" e o valor na mesma linha, a vírgula com espaço numa leitura): sai o valor (hoje falha: sem valor)',
+    () => ler('recibo', 'Nº R$\nRECIBO 350, 00\nRecebi de Fulano de Tal\nReferente a consulta\nPara maior clareza firmo o presente\nEmitente', 'Nº R$\nRECIBO 350,00\nRecebi de Fulano de Tal\nReferente a consulta\nPara maior clareza firmo o presente\nEmitente'), r => r.valor === 350],
+  ['Recibo que traz o total do serviço e o sinal recebido (dois valores): o campo fica vazio, com os dois como opção',
+    () => { const t = 'RECIBO\nValor total do serviço R$ 3.000,00\nRecebi de Fulano de Tal a importância de R$ 1.000,00\nreferente ao sinal da pintura\nCidade Exemplo, 05/03/2026'; const r = L.texto.buildResult([leitura(t, 1), leitura(t, 2)], 'recibo', [], 0, [], []); return { valor: r.valor, opcoes: r.candidates }; },
+    r => r.valor === null && r.opcoes.includes(3000) && r.opcoes.includes(1000)],
+  ['Recibo com o valor lido diferente nas duas leituras: o campo fica vazio',
+    () => ler('recibo', RECIBO('R$480,00'), RECIBO('R$430,00')), r => r.valor === null],
+  ['Recibo em que só uma leitura achou o valor: o campo fica vazio',
+    () => ler('recibo', RECIBO('R$480,00'), RECIBO('quatrocentos e oitenta')), r => r.valor === null],
+  ['Recibo em que o saldo que falta pagar não é o valor recebido',
+    () => ler('recibo', RECIBO('R$480,00') + '\nSaldo devedor: R$ 900,00', RECIBO('R$480,00') + '\nSaldo devedor: R$ 900,00'), r => r.valor === 480],
+  ['Orçamento com "TOTAL GERAL" numa linha só: sai o total (hoje falha: sem valor)',
+    () => ler('orcamento', ORCAMENTO('TOTAL GERAL: 12.500,00'), ORCAMENTO('TOTAL GERAL: 12.500,00')), r => r.valor === 12500],
+  ['Orçamento: o preço de cada item, mesmo com "R$", não é o total (só a linha do total vale)',
+    () => ler('orcamento', ORCAMENTO('Prazo de entrega: 30 dias'), ORCAMENTO('Prazo de entrega: 30 dias')), r => r.valor === null],
+  ['Orçamento com o total dos produtos e o total geral (dois totais): o campo fica vazio, com os dois como opção',
+    () => { const t = ORCAMENTO('Total dos produtos e serviços: 12.000,00\nFrete: 500,00\nTOTAL GERAL: 12.500,00'); const r = L.texto.buildResult([leitura(t, 1), leitura(t, 2)], 'orcamento', [], 0, [], []); return { valor: r.valor, opcoes: r.candidates }; },
+    r => r.valor === null || r.valor === 12500],
+  ['Orçamento com duas opções de total (opção 1 e opção 2): o campo fica vazio',
+    () => ler('orcamento', ORCAMENTO('Opção 1 - Total: R$ 5.000,00\nOpção 2 - Total: R$ 7.000,00'), ORCAMENTO('Opção 1 - Total: R$ 5.000,00\nOpção 2 - Total: R$ 7.000,00')), r => r.valor === null],
+  ['Orçamento com o subtotal, o desconto e o total: vale o total',
+    () => ler('orcamento', ORCAMENTO('Subtotal: 13.000,00\nDesconto: 500,00\nTOTAL: 12.500,00'), ORCAMENTO('Subtotal: 13.000,00\nDesconto: 500,00\nTOTAL: 12.500,00')), r => r.valor === 12500],
+  ['Orçamento com o total lido diferente nas duas leituras: o campo fica vazio',
+    () => ler('orcamento', ORCAMENTO('TOTAL GERAL: 12.500,00'), ORCAMENTO('TOTAL GERAL: 12.800,00')), r => r.valor === null],
 
   // ---- Comprovante de transferência do app do banco (treino de 02/01/2027): "valor" numa linha, o valor na de baixo
   ['Comprovante de transferência com "valor" em cima e o valor embaixo: sai o valor e a data da transferência',

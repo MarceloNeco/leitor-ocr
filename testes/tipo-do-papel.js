@@ -152,6 +152,11 @@ const CASOS = [
   ['Contrato que fala da "data da transferência" do imóvel no meio do texto continua texto livre', 'livre',
     'CONTRATO DE COMPRA E VENDA\nAs partes acima qualificadas ajustam o que segue.\nCláusula 1: o vendedor entrega as chaves na data da transferência do imóvel.\n' +
     'Cláusula 2: as despesas de cartório correm por conta do comprador.\nCláusula 3: fica eleito o foro da comarca de Exemplo.', 2],
+  ['Recibo de bloco preenchido à mão: "RECIBO", "Referente" e "Para maior clareza firmo o presente" (hoje falha: cai em texto livre)', 'recibo',
+    'Nº R$\nRECIBO 350,00\nRecebi\nEndereço CPF 000 000 000 - 00\nReferente consulta\nPara maior clareza firmo o presente\n10 de maio 26\nEmitente\nCNPJ - CPF - RG ASSINATURA', 2],
+  ['Nota fiscal em folha que diz "emitente" e "referente" nos dados adicionais continua nota fiscal', 'nfce',
+    'DANFE Documento Auxiliar da Nota Fiscal Eletrônica\nIdentificação do emitente\nLoja Exemplo Ltda\nChave de acesso 0000 0000 0000 0000\nNatureza da operação venda\n' +
+    'Dados dos produtos\nValor total da nota 150,00\nDados adicionais: referente ao pedido 123', 2],
   ['Comprovante de Pix que também diz "comprovante de pagamento" e "valor pago" continua transferência', 'transferencia',
     'Comprovante de pagamento\nPix enviado\nValor pago R$ 150,00\nData do pagamento 10/03/2026\nQuem recebeu\nPadaria Exemplo Ltda\nChave Pix 00.000.000/0001-00\n' +
     'Instituição Banco Exemplo\nQuem pagou\nFulano de Tal\nID da transação E000000002026', 2],
