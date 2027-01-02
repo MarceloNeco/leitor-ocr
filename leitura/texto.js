@@ -635,7 +635,10 @@
       const antes = line.slice(0, dm.index - lineStart);
       const acima = textDatas.slice(textDatas.lastIndexOf('\n', lineStart - 2) + 1, Math.max(0, lineStart - 1));
       if (NASCIMENTO.test(antes) || (/^\W*$/.test(antes) && NASCIMENTO.test(acima))) continue;
-      dates[key] = (dates[key] || 0) + (/EMISS|\bDATA\b|COMPRA|VENDA|PAGAMENTO/.test(line) || fecho.has(`${dm[1]}/${dm[2]}/${yr}`) ? 2 : 1);
+      // a data sozinha na linha, logo abaixo de um rótulo que começa com "data" e não traz número (a tela do app do
+      // banco: "data da transferência" numa linha, a data na de baixo), vale como a data com o rótulo na mesma linha
+      const rotulada = /^\W*$/.test(antes) && /^\W*DATA\b[^\d\n]{0,40}$/.test(acima);
+      dates[key] = (dates[key] || 0) + (/EMISS|\bDATA\b|COMPRA|VENDA|PAGAMENTO/.test(line) || rotulada || fecho.has(`${dm[1]}/${dm[2]}/${yr}`) ? 2 : 1);
     }
     const dateKeys = Object.keys(dates).sort((a, b) => dates[b] - dates[a]);
     if (dateKeys.length) fieldsMap['Data'] = dateKeys[0];
