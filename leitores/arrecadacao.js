@@ -80,22 +80,25 @@
 
   // Sem o código, o total que está embaixo do rótulo ("TOTAL A PAGAR (R$)" e, até três linhas depois, o número). Na
   // foto o rótulo sai certo às vezes numa leitura só; por isso o número precisa ser o único da linha dele e aparecer
-  // assim em todas as leituras do papel, três ou mais. Uma linha de multa, juros ou desconto não serve
+  // assim em todas as leituras do papel, três ou mais. Uma linha de multa, juros ou desconto não serve, nem a de um
+  // item com nome: com as colunas embaralhadas, o preço dele cai embaixo do rótulo. A do total só traz o número, ou o
+  // mês e o ano da conta ao lado. O milhar separado ou mal lido ("1 234,56") estraga a linha, e a busca para nela
   const IGNORAR = /MORA|MULTA|JUROS|DESCONTO|SUBTOTAL|BASE DE C[AÁ]LC|ICMS|PIS|COFINS|TARIFA|PRE[CÇ]O UNIT|M[EÉ]DIA/;
   const ROTULO = /(?:TOTAL|VALOR) ?A? ?PAGAR ?(?:\(? ?R\$ ?\)?)?\W*$/;
   const NUMERO = /(?:^|[\s$])(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}(?!\d)/g;
+  const DINHEIRO = /\d ?[.,] ?\d{2}(?!\d)/;
   const unico = l => {
     const v = l.match(NUMERO) || [];
-    return v.length === 1 && /,\d{2}\W*$/.test(l) && !IGNORAR.test(l) ? +v[0].replace(/\D/g, '') : 0;
+    return v.length === 1 && !/(?:^|\s)\d{1,3}\s\d{3},\d{2}/.test(l) && /,\d{2}\W*$/.test(l) && !IGNORAR.test(l) ? +v[0].replace(/\D/g, '') : 0;
   };
   function totalEmbaixo(readings) {
     if (readings.length < 3) return null;
     const papel = readings.map(r => String(r.text || '').toUpperCase().split('\n').filter(l => l.trim()));
     const achados = new Set();
     papel.forEach(linhas => linhas.forEach((l, i) => {
-      if (!ROTULO.test(l) || l.match(NUMERO)) return;
-      const embaixo = linhas.slice(i + 1, i + 4).find(x => x.match(NUMERO));
-      if (embaixo) achados.add(unico(embaixo));
+      if (!ROTULO.test(l) || DINHEIRO.test(l)) return;
+      const embaixo = linhas.slice(i + 1, i + 4).find(x => DINHEIRO.test(x));
+      if (embaixo) achados.add(/20\d{2}/.test(embaixo) || !/[A-ZÀ-Ú]{3}/.test(embaixo) ? unico(embaixo) : 0);
     }));
     const valor = achados.size === 1 ? [...achados][0] : 0;
     if (!valor || !papel.every(linhas => linhas.some(l => unico(l) === valor))) return null;
