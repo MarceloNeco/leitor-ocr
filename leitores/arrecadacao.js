@@ -68,7 +68,7 @@
     let b = null;
     for (const r of readings) if ((b = achar(r.text, codes))) break;
     if (!b && codes && codes.length) b = achar('', codes);
-    if (!b) return null;
+    if (!b) return totalEmbaixo(readings);
     const campos = { 'Código de barras': [0, 1, 2, 3].map(k => { const p = b.slice(k * 11, k * 11 + 11); return p + '-' + dv(b, p); }).join(' ') };
     if (SEGMENTOS[b[1]]) campos.Conta = SEGMENTOS[b[1]][1];
     const venc = readings.map(r => vencimento(r.text)).find(Boolean);
@@ -78,12 +78,36 @@
     return { valor: valor || null, campos, status: 'Valor conferido pelo código de barras' };
   }
 
+  // Sem o código, o total que está embaixo do rótulo ("TOTAL A PAGAR (R$)" e, até três linhas depois, o número). Na
+  // foto o rótulo sai certo às vezes numa leitura só; por isso o número precisa ser o único da linha dele e aparecer
+  // assim em todas as leituras do papel, três ou mais. Uma linha de multa, juros ou desconto não serve
+  const IGNORAR = /MORA|MULTA|JUROS|DESCONTO|SUBTOTAL|BASE DE C[AÁ]LC|ICMS|PIS|COFINS|TARIFA|PRE[CÇ]O UNIT|M[EÉ]DIA/;
+  const ROTULO = /(?:TOTAL|VALOR) ?A? ?PAGAR ?(?:\(? ?R\$ ?\)?)?\W*$/;
+  const NUMERO = /(?:^|[\s$])(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}(?!\d)/g;
+  const unico = l => {
+    const v = l.match(NUMERO) || [];
+    return v.length === 1 && /,\d{2}\W*$/.test(l) && !IGNORAR.test(l) ? +v[0].replace(/\D/g, '') : 0;
+  };
+  function totalEmbaixo(readings) {
+    if (readings.length < 3) return null;
+    const papel = readings.map(r => String(r.text || '').toUpperCase().split('\n').filter(l => l.trim()));
+    const achados = new Set();
+    papel.forEach(linhas => linhas.forEach((l, i) => {
+      if (!ROTULO.test(l) || l.match(NUMERO)) return;
+      const embaixo = linhas.slice(i + 1, i + 4).find(x => x.match(NUMERO));
+      if (embaixo) achados.add(unico(embaixo));
+    }));
+    const valor = achados.size === 1 ? [...achados][0] : 0;
+    if (!valor || !papel.every(linhas => linhas.some(l => unico(l) === valor))) return null;
+    return { valor: valor / 100, campos: {}, status: 'Total a pagar igual em todas as leituras' };
+  }
+
   L.registrarLeitor({
     id: 'arrecadacao',
     vitais: ['Valor'],
     soCodigo: true,
     palavras: /VALOR DO DOCUMENTO|TOTAL A PAGAR|VALOR A PAGAR|VALOR COBRADO|[TIF1]OTAL|VALOR/,
-    ignorar: /MORA|MULTA|JUROS|DESCONTO|SUBTOTAL|BASE DE C[AÁ]LC|ICMS|PIS|COFINS|TARIFA|PRE[CÇ]O UNIT|M[EÉ]DIA/,
+    ignorar: IGNORAR,
     achar, exato, tipoDe
   });
 })(window.Leitura);
