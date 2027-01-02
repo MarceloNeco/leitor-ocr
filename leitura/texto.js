@@ -275,8 +275,11 @@
   const NOMES = ['JANEIRO', 'FEVEREIRO', 'MARCO', 'ABRIL', 'MAIO', 'JUNHO', 'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'];
   const SEM_DATA = /\b(?:LEI|DECRETO|RESOLU[CÇ][AÃ]O|PORTARIA|MEDIDA PROVIS[OÓ]RIA|INSTRU[CÇ][AÃ]O NORMATIVA|NASC\w*|FUNDAD[OA]S?|V[AÁ]LID[OA]S?|VALIDADE|VENCIMENTO|PRAZO|SORTEIO|PROMO[CÇ]\w*|DESDE)\b/;
   const LIGADA = /(,?)\s*\b(EM|DIA|DE|D[OA]|AT[EÉ]|AOS?|N[OA])\W*$/;
+  // "Emitido em 10 de março de 2026", "assembleia realizada em...": a data do próprio papel, apesar do "em"
+  const ACONTECEU = /\b(?:EMITID|EXPEDID|REALIZAD|ASSINAD|LAVRAD|DATAD)[OA]S? EM\s*$/;
   const fechoDoPapel = linha => {
     if (!/^[^\d\n]{0,40}$/.test(linha) || SEM_DATA.test(linha)) return false;
+    if (ACONTECEU.test(linha)) return true;
     const fim = linha.match(LIGADA);
     return !fim || (fim[1] === ',' && fim[2] === 'EM');
   };
@@ -556,6 +559,19 @@
         const anosLidos = new Set(parsed.concat(relidasP).flatMap(p => p.anosLidos)), lidos = mesmas.filter(v => anosLidos.has(v));
         melhor = dm(melhor) + Math.max(...(lidos.length ? lidos : mesmas).map(v => +v.slice(6)));
         if (f) f.val = melhor; else fields.push({ key: 'Data', val: melhor });
+      }
+    }
+    // A chave de acesso da nota diz o ano e o mês da emissão. O bloco da data de compra, acima, pode ter trocado ou
+    // tirado o ano (a nota de mais de cinco anos) ou posto de volta a data que não bate com a chave: vale a data que
+    // alguma leitura trouxe nesse mês e ano; sem nenhuma, a data que não bate sai
+    const chaveNota = def.dataDaCompra ? readings.map(r => parseChave(r.text)).find(Boolean) : null;
+    if (chaveNota) {
+      const fim = `${chaveNota.mes}/${chaveNota.ano}`, curta = `${chaveNota.mes}/${chaveNota.ano.slice(2)}`, f = fields.find(x => x.key === 'Data');
+      if (!f || f.val.slice(3) !== fim) {
+        const doMes = readings.flatMap(r => (String(r.text || '').match(/\b\d{2}[\/.-]\d{2}[\/.-](?:\d{4}|\d{2})\b/g) || []).map(d => d.replace(/[.-]/g, '/'))).filter(d => d.slice(3) === fim || d.slice(3) === curta);
+        const val = mostCommon(doMes.map(d => ({ fields: [{ key: 'Data', val: `${d.slice(0, 2)}/${fim}` }] })), 'Data', null);
+        if (f) fields.splice(fields.indexOf(f), 1);
+        if (val) fields.push({ key: 'Data', val });
       }
     }
     // Fields that came with the code (due date, bank) are exact too
