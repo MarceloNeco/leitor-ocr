@@ -14,7 +14,7 @@ Leitura.registrarLeitor({
   // a linha dos tributos também pelo número da lei (12.741), "Incid" e "aprox": no papel amassado "Trib" vira "Trip"
   // (o "total da promoção" de um cupom de desconto não é uma compra; "des... no cartão" é o desconto do cartão
   // da loja com a palavra mal lida)
-  ignorar: /\d\s?X\s|PARCELA(?!DO\s+(?:R\$\s?)?\d{1,3}(?:\.?\d{3})*,\d{2}(?!\d))|POR PESSOA|PROMO[CÇ][AÃ]O|TRIB|12\.?741|\d41\s?\/\s?2012|LEI FED|INCID|APROX|DESCON|DES[CEO]\S{1,5}\s+(?:\S{1,2}\s+)?N[AO]\s+CART[AÃ]O|TROCO|SALDO|TAXA|JUROS|LIMITE|SUB-?\s?TOTAL|\bTIP\b|SUGGEST/,
+  ignorar: /\d\s?X\s|PARCELA(?!DO\s+(?:R\$\s?)?\d{1,3}(?:\.?\d{3})*,\d{2}(?!\d)(?!.*\d\s?(?:X|VEZES)))|POR PESSOA|PROMO[CÇ][AÃ]O|TRIB|12\.?741|\d41\s?\/\s?2012|LEI FED|INCID|APROX|DESCON|DES[CEO]\S{1,5}\s+(?:\S{1,2}\s+)?N[AO]\s+CART[AÃ]O|TROCO|SALDO|TAXA|JUROS|LIMITE|SUB-?\s?TOTAL|\bTIP\b|SUGGEST/,
   // Campos só da via do cartão
   campos(textUpper, fieldsMap) {
     // 5. Bandeira: MASTERCARD, VISA, ELO, AMEX, AMERICAN EXPRESS, HIPERCARD, DINERS
