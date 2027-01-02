@@ -345,6 +345,8 @@ Na 0.9.23 (pedido 52, motor 1.21.0): **treino das regras de texto no conjunto in
 
 Na 0.9.24 (pedido 52, motor 1.22.0): **segunda rodada do treino** (notas, item 53). Só regras de texto; nenhum arquivo, capacidade, biblioteca ou serviço novo. `parseDocument` ganhou o quarto parâmetro opcional `{ nascimentos, exato }` (as datas que alguma leitura chamou de nascimento, puladas em todas; o texto veio exato de um arquivo) e devolve `nascimentos`; o resultado para quem usa o motor é o mesmo de antes.
 
+Na 0.9.25 (pedido 52, motor 1.22.1): **terceira rodada do treino** (notas, item 54). Só regras de texto: o sinal "recebemos de" do recibo e o total da conta de consumo embaixo do rótulo (`totalEmbaixo`, `leitores/arrecadacao.js`). Nenhum arquivo, capacidade, biblioteca ou serviço novo.
+
 ## Ordem de serviço de oficina (0.9.7, pedido 37)
 
 Tipo `os_oficina` (família Casa, carro e academia; apps OmniLifeONE e MoneyTRIO), leitor `leitores/os-oficina.js`. A OS em foto ou PDF é lida uma vez e o `result` ganha duas partes, além dos campos da tela e dos `produtos` (serviços e peças, na tabela de produtos):
