@@ -1229,7 +1229,11 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   await page.close();
   page = await open();
   const velho = await send(page, [canhotoVelho], 'auto');
-  check(velho.values[0] === 'R$ 36,00' && !velho.fields[0].Data && velho.fields[0].Hora === '14:07', `comprovante com ano 2006 (lido errado): a data fica vazia, o resto segue (Valor=${velho.values[0]}, Data="${velho.fields[0].Data || ''}")`);
+  // Desde a 0.9.23 o texto exato de um arquivo não tem erro de leitura: o ano antigo vale como está escrito. O ano
+  // antigo lido numa foto por uma leitura só (ou por duas feitas do mesmo jeito) continua tratado como ano mal lido:
+  // isso fica conferido em testes/campos-do-papel.js ("Data de papel antigo")
+  const dataVelha = `${String(longeDeHoje.getDate()).padStart(2, '0')}/${String(longeDeHoje.getMonth() + 1).padStart(2, '0')}/2006`;
+  check(velho.values[0] === 'R$ 36,00' && velho.fields[0].Data === dataVelha && velho.fields[0].Hora === '14:07', `comprovante em arquivo de texto com ano 2006: o texto é exato, a data vale como está escrita, o resto segue (Valor=${velho.values[0]}, Data="${velho.fields[0].Data || ''}")`);
   await page.close();
   page = await open();
   const impC = await send(page, [canhotoImpostos], 'auto');
