@@ -154,6 +154,8 @@ const CASOS = [
     'Cláusula 2: as despesas de cartório correm por conta do comprador.\nCláusula 3: fica eleito o foro da comarca de Exemplo.', 2],
   ['Recibo de bloco preenchido à mão: "RECIBO", "Referente" e "Para maior clareza firmo o presente" (hoje falha: cai em texto livre)', 'recibo',
     'Nº R$\nRECIBO 350,00\nRecebi\nEndereço CPF 000 000 000 - 00\nReferente consulta\nPara maior clareza firmo o presente\n10 de maio 26\nEmitente\nCNPJ - CPF - RG ASSINATURA', 2],
+  ['Recibo com garantia de assistência técnica: "RECIBO" e "Recebemos de" (hoje falha: "recebemos de" não contava)', 'recibo',
+    'ASSISTENCIA EXEMPLO\nRECIBO\nPEDIDO 00123 VALOR R$ 180,00\nRECEBEMOS DE Fulano de Tal\nTroca de tela', 2],
   // revisão independente da 0.9.23: as palavras comuns de pagamento ("data do pagamento", "valor pago") não fazem um boleto
   ['Recibo de aluguel com vencimento, data do pagamento e valor pago continua recibo (hoje falha: vira boleto)', 'recibo',
     'RECIBO DE ALUGUEL\nRecebi de Fulano de Tal\nreferente ao aluguel de março\nVencimento 10/03/2026\nData do pagamento 09/03/2026\nValor do aluguel R$ 1.000,00\nValor pago R$ 1.050,00', 2],
