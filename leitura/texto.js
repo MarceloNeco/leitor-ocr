@@ -170,8 +170,11 @@
   // Quantos sinais diferentes (a mesma palavra repetida é um só)
   const distintos = (text, t) => new Set((text.match(t.sinais) || []).map(igual)).size;
 
+  // O comprovante que diz como o pagamento vai aparecer "no extrato" ou "na fatura" só cita o outro papel: a
+  // citação sai do texto antes de contar os sinais ("identificação no extrato" fazia do comprovante um extrato)
+  const CITACAO = /\bN[OA] (?:SEU |SUA )?(?:EXTRATO|FATURA)\b/g;
   function detectDocType(readings, grandes = []) {
-    const textos = readings.map(r => String(r.text || '').toUpperCase());
+    const textos = readings.map(r => String(r.text || '').toUpperCase().replace(CITACAO, ' '));
     const text = textos.join('\n');
     if (valorGrande(grandes, 3)) {
       const dinheiro = ['cartao', 'conta', 'nfce'].filter(k => L.leitores[k]);
