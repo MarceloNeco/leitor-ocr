@@ -334,6 +334,12 @@ const CASOS = [
     () => duas('orcamento', ORC_TABELA('Descrição Qtd Preço', 'TOTAL: R$ 12500')), r => r.valor === null && !r.opcoes.includes(125)],
   ['Recibo com os centavos escritos continua com o valor',
     () => duas('recibo', RECIBO_DE('R$ 1.500,00')), r => r.valor === 1500],
+  ['Pix com "Valor R$ 150", sem centavos: não vira 1,50 (hoje falha; já era assim na versão publicada)',
+    () => duas('transferencia', PIX_DE(VELHA.recente).replace('150,00', '150')), r => r.valor === null && !r.opcoes.includes(1.5)],
+  ['Comprovante de boleto pago com "Valor pago R$ 1500", sem centavos: não vira 15,00 (hoje falha; já era assim)',
+    () => duas('boleto', 'Pagamento realizado\nValor pago R$ 1500\nConta debitada 0000'), r => r.valor === null && !r.opcoes.includes(15)],
+  ['Canhoto de maquininha com a vírgula perdida na leitura ("R$ 3500" no lugar de "R$ 35,00"): continua 35,00, porque a maquininha sempre imprime os centavos',
+    () => duas('cartao', 'VIA CLIENTE\nVALOR: R$ 3500\nNSU 000000'), r => r.valor === 35],
   // 2. orçamento: um número que não é o total
   ['Orçamento em tabela com a coluna "Valor total" e o total escrito como "Valor final": o preço do primeiro item não é o total (hoje falha: mostra 8.000,00)',
     () => duas('orcamento', ORC_TABELA('Descrição Qtd Valor unit. Valor total', 'Valor final: R$ 12.500,00')), r => r.valor === null],
