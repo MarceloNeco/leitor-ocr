@@ -157,6 +157,8 @@ const CASOS = [
   // revisão independente da 0.9.23: as palavras comuns de pagamento ("data do pagamento", "valor pago") não fazem um boleto
   ['Recibo de aluguel com vencimento, data do pagamento e valor pago continua recibo (hoje falha: vira boleto)', 'recibo',
     'RECIBO DE ALUGUEL\nRecebi de Fulano de Tal\nreferente ao aluguel de março\nVencimento 10/03/2026\nData do pagamento 09/03/2026\nValor do aluguel R$ 1.000,00\nValor pago R$ 1.050,00', 2],
+  ['Relatório de composição do corpo com a gordura e o músculo por parte (braço direito, perna esquerda) é bioimpedância (hoje falha: texto livre)', 'bioimpedancia',
+    'RELATORIO\nMassa muscular\nBraço direito 3,1 kg Braço esquerdo 3,0 kg\nPerna direita 9,2 kg\nNível de gordura', 2],
   ['Comanda de balcão preenchida à mão ("Confira sua mercadoria na retirada, não aceitamos reclamações posteriores") é recibo (hoje falha: texto livre)', 'recibo',
     'Data 10/03/2026 Nº 0000123\nCliente\nEnd.\nQuant. VALOR\nConfira sua mercadoria na retirada. Não aceitamos reclamações posteriores.\nPrazo máximo 30 dias', 2],
   ['Demonstrativo de pagamento de salário não é boleto (hoje falha: vira boleto)', 'livre',
