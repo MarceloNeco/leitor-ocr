@@ -167,7 +167,62 @@ const CASOS = [
     'LOJA EXEMPLO LTDA\nRUA EXEMPLO 100\nV1A CL1ENTE\nDEBITO\nVALOR R$ 35,00\n10/12/2026 12:30\n' + REGULAMENTO]],
   ['Nota de serviço da prefeitura vai para o leitor de nota, não para conta de restaurante (hoje falha: cai em conta)', 'nfce',
     'PREFEITURA DO MUNICÍPIO DE EXEMPLO\nNOTA FISCAL DE SERVIÇOS ELETRÔNICA - NFS-e\nCódigo de verificação ABCD-EFGH\nPRESTADOR DE SERVIÇOS\n' +
-    'Empresa Exemplo Ltda\nTOMADOR DE SERVIÇOS\nPessoa jurídica\nDISCRIMINAÇÃO DOS SERVIÇOS\nManutenção mensal\nVALOR TOTAL DO SERVIÇO R$ 300,00', 2]
+    'Empresa Exemplo Ltda\nTOMADOR DE SERVIÇOS\nPessoa jurídica\nDISCRIMINAÇÃO DOS SERVIÇOS\nManutenção mensal\nVALOR TOTAL DO SERVIÇO R$ 300,00', 2],
+
+  // ---- Laudo de exame de imagem ou de procedimento (PDFs com texto medidos em 01/01/2027: a maioria saía como texto
+  // livre). É exame de imagem o papel que traz o nome de um exame de imagem E três palavras de laudo (as seções, o
+  // que foi visto); só o nome do exame não basta: o pedido, o agendamento e o relatório do médico também o trazem.
+  ['Laudo de ultrassom, com análise e impressão, é exame de imagem (hoje falha: cai em texto livre)', 'exame-imagem',
+    'CLÍNICA EXEMPLO DE IMAGEM\nPaciente: Beltrano Exemplo\nData do exame: 10/03/2026\nMédico solicitante: Dr. Fulano de Tal\n' +
+    'ULTRASSONOGRAFIA DO ABDOME TOTAL\nIndicação: rotina.\nAnálise:\nFígado de dimensões normais, contornos regulares e ecotextura homogênea.\n' +
+    'Vesícula biliar sem cálculos. Rins de dimensões preservadas. Ausência de líquido livre.\nImpressão:\n' +
+    'Exame dentro dos limites da normalidade.\nDr. Sicrano Exemplo CRM 00000'],
+  ['Laudo de ressonância, com método, análise e opinião, é exame de imagem (hoje falha: cai em texto livre)', 'exame-imagem',
+    'HOSPITAL EXEMPLO\nLAUDO\nRESSONÂNCIA MAGNÉTICA DO JOELHO DIREITO\nPaciente: Beltrano Exemplo\nMédico solicitante: Dr. Fulano de Tal\n' +
+    'Método: sequências ponderadas em T1 e T2, sem meio de contraste.\nAnálise: ligamentos cruzados preservados. Meniscos sem alterações. ' +
+    'Ausência de derrame articular.\nOpinião: exame sem alterações significativas.\nDr. Sicrano Exemplo CRM 00000'],
+  ['Laudo de endoscopia (exame de procedimento) é exame de imagem (hoje falha: cai em texto livre)', 'exame-imagem',
+    'SERVIÇO DE ENDOSCOPIA EXEMPLO\nENDOSCOPIA DIGESTIVA ALTA\nPaciente: Beltrano Exemplo\nExame realizado sob sedação.\n' +
+    'Esôfago: mucosa de aspecto normal.\nEstômago: mucosa de aspecto normal, pregas preservadas.\nDuodeno: sem alterações.\n' +
+    'Conclusão: exame endoscópico normal.\nDr. Sicrano Exemplo CRM 00000'],
+  ['Laudo de biópsia (anatomopatológico) é resultado de exame (hoje falha: cai em texto livre)', 'resultado-exame',
+    'LABORATÓRIO EXEMPLO DE PATOLOGIA\nEXAME ANATOMOPATOLÓGICO\nPaciente: Beltrano Exemplo\nMédico solicitante: Dr. Fulano de Tal\n' +
+    'Material: fragmentos de biópsia.\nMacroscopia: três fragmentos de tecido pardo-claro.\nMicroscopia: os cortes mostram mucosa sem atipias.\n' +
+    'Conclusão: ausência de malignidade na amostra.\nDr. Sicrano Exemplo CRM 00000'],
+  ['Página de laudo que fala em "manipulação" de uma cirurgia, com paciente e CRM, não é receita (hoje falha: cai em receita)', 'livre',
+    'Paciente: Beltrano Exemplo\nData do exame: 10/03/2026\nAlterações pós-operatórias relacionadas à manipulação cirúrgica prévia.\n' +
+    'Demais estruturas preservadas.\nDr. Sicrano Exemplo CRM 00000'],
+  // guardas: o que hoje funciona tem de continuar funcionando
+  ['Pedido de exame de imagem continua pedido, não vira laudo', 'pedido-exame',
+    'PEDIDO DE EXAME\nPaciente: Beltrano Exemplo\nSolicito:\nUltrassonografia de abdome total com Doppler\nTomografia de tórax sem contraste\n' +
+    'Indicação clínica: dor abdominal a esclarecer.\nDr. Fulano de Tal CRM 00000'],
+  ['Agendamento de exame de imagem não é laudo ("data da impressão" é a data em que o papel foi impresso)', 'livre',
+    'CLÍNICA EXEMPLO DE IMAGEM\nData da impressão: 01/03/2026\nCONFIRMAÇÃO DE AGENDAMENTO\nPaciente: Beltrano Exemplo\n' +
+    'Exame: Ressonância magnética do joelho\nData do exame: 12/03/2026 às 08:00\nPreparo: jejum de 4 horas. Chegar 20 minutos antes.\n' +
+    'Data da impressão: 01/03/2026'],
+  ['Relatório do médico que cita uma tomografia não é laudo de exame', 'livre',
+    'RELATÓRIO MÉDICO\nPaciente: Beltrano Exemplo\nPaciente em acompanhamento desde 2024. Trouxe tomografia de tórax recente, sem alterações.\n' +
+    'Segue em acompanhamento, com retorno em seis meses.\nDr. Fulano de Tal CRM 00000', 2],
+  ['Atestado que cita um exame de imagem continua atestado', 'atestado',
+    'ATESTADO\nAtesto para os devidos fins que o paciente Beltrano Exemplo compareceu a esta clínica nesta data para realizar ' +
+    'ressonância magnética.\nDr. Fulano de Tal CRM 00000', 2],
+  ['Exame de laboratório que traz "laudo" e "conclusão" continua resultado de exame', 'resultado-exame',
+    'LABORATÓRIO EXEMPLO\nLAUDO DE EXAMES\nPaciente: Beltrano Exemplo\nHEMOGRAMA\nMaterial: sangue\nMétodo: automatizado\n' +
+    'Hemoglobina 14,0 g/dL Valores de referência: 13,0 a 17,0 g/dL\nGlicemia 90 mg/dL Valores de referência: 70 a 99 mg/dL\n' +
+    'Conclusão: resultados dentro da referência.\nLiberado por Dr. Sicrano Exemplo'],
+  ['Laudo técnico de vistoria (engenharia) continua laudo técnico, não vira exame', 'laudo-tecnico',
+    'LAUDO TÉCNICO DE VISTORIA\nImóvel: Rua Exemplo 100\nObjetivo: verificar as condições da instalação elétrica.\n' +
+    'Metodologia: inspeção visual e medições.\nConstatações: quadro de distribuição sem alterações, fiação preservada.\n' +
+    'Conclusão: instalação em conformidade.\nResponsável técnico: Eng. Fulano de Tal CREA 000000\nART 0000000'],
+  ['Nota de serviço de uma clínica de imagem continua nota', 'nfce',
+    'PREFEITURA DO MUNICÍPIO DE EXEMPLO\nNOTA FISCAL DE SERVIÇOS ELETRÔNICA - NFS-e\nPRESTADOR DE SERVIÇOS\nClínica Exemplo de Imagem Ltda\n' +
+    'TOMADOR DE SERVIÇOS\nBeltrano Exemplo\nDISCRIMINAÇÃO DOS SERVIÇOS\nUltrassonografia de abdome total. Exame realizado em 10/03/2026. ' +
+    'Laudo entregue.\nVALOR TOTAL DO SERVIÇO R$ 300,00', 2],
+  ['Receita para farmácia de manipulação ("manipular", com dose) continua receita', 'receita-medica',
+    'RECEITUÁRIO\nPaciente: Beltrano Exemplo\nManipular:\nSubstância Exemplo 100 mg\nExcipiente qsp 1 cápsula\nTomar 1 cápsula ao dia\n' +
+    'Farmácia de manipulação\nDr. Fulano de Tal CRM 00000'],
+  ['Papel que só manda levar à farmácia de manipulação, com paciente e CRM, continua receita', 'receita-medica',
+    'Paciente: Beltrano Exemplo\nLevar à farmácia de manipulação de sua preferência\nDr. Fulano de Tal CRM 00000', 2]
 ];
 
 const L = motor();
