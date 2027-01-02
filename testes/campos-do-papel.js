@@ -29,8 +29,6 @@ const NOTA_SERVICO = 'PREFEITURA DO MUNICÍPIO DE EXEMPLO\nNOTA FISCAL DE SERVI�
   'DISCRIMINAÇÃO DOS SERVIÇOS\nManutenção mensal\nVALOR TOTAL DO SERVIÇO = R$ 300,00\nISS retido R$ 6,00\nData de emissão 10/03/2026';
 const CUPOM_SERVICO = 'RESTAURANTE EXEMPLO\nCUPOM FISCAL\nPRATO DO DIA 1 UN X 50,00 50,00\nSERVIÇO 10% R$ 5,00\nVALOR A PAGAR R$ 55,00\n10/03/2026 12:30';
 const duas = (tipo, t) => ler(tipo, t, t);
-// a conta de luz: o rótulo numa linha, outro rótulo no meio, e embaixo o mês, a unidade e o total; no resto da folha, a lista de itens
-const LUZ = (rotulo, valor) => 'ENERGIA EXEMPLO S.A.\nCONTA DE LUZ\n' + rotulo + '\nMES UNIDADE\n03 2026 ' + valor + '\nCONSUMO KWH 150 0,82 123,00\nBANDEIRA TARIFARIA 4,10';
 const CUPOM = 'MERCADO EXEMPLO\nCUPOM FISCAL\nDESCRICAO QTD VALOR\nARROZ 5KG 1 25,00\nFEIJAO 1KG 1 10,00\nTOTAL R$ 35,00\n10/03/2026 12:30';
 
 // uma data de dois anos atrás (dia e mês de 60 dias atrás): o ano lido errado "vira" o ano mais recente, e não pode ganhar do ano lido certo
@@ -407,20 +405,12 @@ const CASOS = [
     () => duas('cartao', 'VIA CLIENTE\nSAO PAULO SP\nCREDITO PARCELADO 1.250,00\nNSU 000000'), r => r.valor === 1250],
   ['Canhoto com o valor de cada parcela ("3 PARCELAS DE", "PARCELADO EM 3 VEZES DE"): continua sem virar o valor da compra',
     () => duas('cartao', 'VIA CLIENTE\n3 PARCELAS DE 50,00\nPARCELADO EM 3 VEZES DE 50,00\nVALOR: 150,00\nNSU 000000'), r => r.valor === 150 && !r.opcoes.includes(50)],
-  ['Conta de luz com "TOTAL A PAGAR (R$)" lido numa leitura só e o número duas linhas abaixo, igual em todas: é o valor (hoje falha)',
-    () => ler('consumo', LUZ('TOTAL A PAGAR (R$)', '187,43'), LUZ('T0TA| A PAG4R', '187,43'), LUZ('', '187,43')), r => r.valor === 187.43 && r.opcoes.length === 0],
-  ['A mesma conta de luz com o número diferente numa das leituras: o valor fica vazio',
-    () => ler('consumo', LUZ('TOTAL A PAGAR (R$)', '187,43'), LUZ('', '187,48'), LUZ('', '187,43')), r => r.valor === null],
-  ['A mesma conta de luz com duas leituras só: o rótulo numa só não basta, e o valor fica vazio',
-    () => ler('consumo', LUZ('TOTAL A PAGAR (R$)', '187,43'), LUZ('', '187,43')), r => r.valor === null],
-  ['Conta de luz em que, embaixo de "TOTAL A PAGAR", vem uma linha com dois números: não dá para saber qual é, e o valor fica vazio',
-    () => { const t = LUZ('TOTAL A PAGAR (R$)', '120,00 187,43'); return ler('consumo', t, t, t); }, r => r.valor === null],
-  ['Conta de luz com o milhar separado ou mal lido ("1 234,56", "1\'234,56", "1.234.56"): não vira 234,56 nem o número da linha seguinte',
-    () => ['1 234,56', "1'234,56", '1.234.56'].map(v => { const t = LUZ('TOTAL A PAGAR (R$)', v).replace('CONSUMO KWH 150 0,82 123,00', '123,00'); return ler('consumo', t, t, t).valor; }), r => r.every(v => v === null)],
-  ['Conta de luz com as colunas embaralhadas: embaixo de "TOTAL A PAGAR" vem o preço de um item ("ENERGIA 123,00"): não é o valor',
-    () => { const t = 'ENERGIA EXEMPLO S.A.\nCONTA DE LUZ\nTOTAL A PAGAR (R$)\nFORNECIMENTO DE ENERGIA 123,00\nILUMINACAO PUBLICA 14,43\n187,43'; return ler('consumo', t, t, t); }, r => r.valor === null],
-  ['Conta de luz em que embaixo de "TOTAL A PAGAR" vem a multa ou o desconto: não é o valor',
-    () => ['MULTA 12,50', 'DESCONTO 12,50'].map(x => { const t = LUZ('TOTAL A PAGAR (R$)', x); return ler('consumo', t, t, t).valor; }), r => r.every(v => v === null)],
+  // tentado na 0.9.25 e tirado: o número embaixo de "total a pagar", igual em todas as leituras, não prova o total
+  ['Conta de consumo, imposto ou multa sem código de barras: o número embaixo de "TOTAL A PAGAR" pode ser outro (fatura anterior, item, parcela, desconto, milhar partido), e o valor fica vazio',
+    () => [['consumo', 'FATURA ANTERIOR 02/2026 150,00\n187,43'], ['consumo', 'PAGAMENTO EFETUADO EM 10/02/2026 150,00\n187,43'], ['consumo', 'FORNECIMENTO ENERGIA 03/2026 123,00\n187,43'], ['consumo', '123,00\n14,43\n187,43'],
+      ['consumo', 'R$ 14,43\nTOTAL 187,43'], ['consumo', 'J0R0S 3,20\n187,43'], ['consumo', '12,50-\n187,43'], ['consumo', '03 2026 1. 234,56'], ['consumo', '1 234,56'], ['consumo', 'I 234,56'],
+      ['imposto', '1A PARCELA 10/02/2026 100,00\n2A PARCELA 10/03/2026 100,00'], ['imposto', '3 2026 500,00\nCOTA UNICA 1.455,00'], ['multa', 'ATE 10/03/2026 COM 20% 156,18\nAPOS O VENCIMENTO 195,23']]
+      .map(([tipo, t]) => ler(tipo, ...[1, 2, 3].map(() => 'EMPRESA EXEMPLO S.A.\nTOTAL A PAGAR (R$)\n' + t)).valor), r => r.every(v => v === null)],
   ['Canhoto com "CREDITO PARCELADO 50,00 EM 3 VEZES": não dá para saber se é a parcela, e o valor fica vazio (revisão da 0.9.24)',
     () => duas('cartao', 'VIA CLIENTE\nCREDITO PARCELADO 50,00 EM 3 VEZES\nNSU 000000'), r => r.valor === null],
   ['Canhoto com "CREDITO PARCELADO 3X50,00", sem espaço: 50,00 é a parcela, não a compra',
