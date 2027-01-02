@@ -243,6 +243,10 @@ const CASOS = [
     () => ler('transferencia', COMPROVANTE_TRANSF('R$ 1.250,00'), COMPROVANTE_TRANSF('R$ 1.250,00')), r => r.valor === 1250 && r.data === '05/03/2024'],
   ['O mesmo comprovante com o valor lido diferente nas duas leituras: o valor fica vazio',
     () => ler('transferencia', COMPROVANTE_TRANSF('R$ 1.250,00'), COMPROVANTE_TRANSF('R$ 1.280,00')), r => r.valor === null],
+  ['Comprovante que também diz quando a transferência foi agendada: vale a data que vem embaixo do rótulo "data da transferência" (hoje falha: fica a do agendamento)',
+    () => ler('transferencia', 'Transferência agendada em 01/03/2024 às 10:15\n' + COMPROVANTE_TRANSF('R$ 1.250,00'), 'Transferência agendada em 01/03/2024 às 10:15\n' + COMPROVANTE_TRANSF('R$ 1.250,00')), r => r.valor === 1250 && r.data === '05/03/2024'],
+  ['A data embaixo de "data de nascimento" continua não sendo a data do papel',
+    () => ler('transferencia', 'data de nascimento\n02/02/1990\n' + COMPROVANTE_TRANSF('R$ 1.250,00'), 'data de nascimento\n02/02/1990\n' + COMPROVANTE_TRANSF('R$ 1.250,00')), r => r.data === '05/03/2024'],
 
   // ---- Tela do app do banco (treino de 02/01/2027): o valor fica sozinho na linha, em letra grande, e o "R$" dele sai
   // como símbolo numa das leituras; o valor ficava em dúvida com o número certo lido duas vezes
