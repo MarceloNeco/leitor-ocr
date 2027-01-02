@@ -205,7 +205,7 @@
       if (diaCima && diaBaixo && diaCima !== diaBaixo) return false;
       if (p.tipo === a.tipo) return true;
       return p.tipo === 'livre' && !/R\$|\bREAIS\b/i.test(p.fonte.texto)
-        && (deBaixo.filter(x => deCima.has(x)).length >= 3 || p.fonte.texto.toUpperCase().search(L.tipo(a.tipo).sinais) >= 0);
+        && (deBaixo.filter(x => deCima.has(x)).length >= 3 || p.fonte.texto.toUpperCase().search(L.catalogo.tipo(a.tipo).sinais) >= 0);
     };
     // As páginas com texto de um PDF de fatura ou extrato viram um papel só:
     // o total fica numa página e as compras em outras. As de um laudo de exame, quando continuam o mesmo laudo
