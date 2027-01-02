@@ -737,9 +737,9 @@
       // Ajustes → "usar a IA sozinho": os papéis de dinheiro que ficaram sem valor vão para a IA
       if (Leitura.ia.sozinha() && Leitura.ia.temChave()) {
         for (let i = 0; i < papers.length; i++) {
-          const p = papers[i], classe = Leitura.tipo(p.tipo).privacidade;
+          const p = papers[i];
           // cofre das chaves trancado e a pessoa disse "Agora não": o PIN não é pedido de novo a cada papel
-          if (p.img && p.result.expectsValue && p.result.valor === null && (classe === 'financeiro' || classe === 'comum') && !Leitura.tipo(p.tipo).semIA && await lerComIA(i, true) === 'trancado') break;
+          if (p.img && Leitura.ia.vaiSozinho(p.tipo, p.result) && await lerComIA(i, true) === 'trancado') break;
         }
       }
     }
