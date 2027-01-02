@@ -84,8 +84,8 @@
       t('consumo', 'Conta de luz, água, gás ou internet', 'Utility bill', { leitor: 'arrecadacao', precisa: ['foto', 'codigos', 'pdf'] }),
       t('imposto', 'Imposto ou taxa (IPVA, IPTU, IRPF, ITBI)', 'Tax or fee', { leitor: 'arrecadacao', precisa: ['foto', 'codigos', 'pdf'] }),
       t('multa', 'Multa', 'Traffic fine', { leitor: 'arrecadacao', precisa: ['foto', 'codigos'] }),
-      t('orcamento', 'Orçamento', 'Quote', { precisa: ['foto', 'pdf'] }),
-      t('recibo', 'Recibo', 'Receipt (handwritten or simple)', { precisa: ['foto'] }),
+      t('orcamento', 'Orçamento', 'Quote', { leitor: 'orcamento', precisa: ['foto', 'pdf'] }),
+      t('recibo', 'Recibo', 'Receipt (handwritten or simple)', { leitor: 'recibo', precisa: ['foto'] }),
       t('informe-ir', 'Imposto de Renda: informe, demonstrativo ou declaração', 'Income tax: statement or return', { leitor: 'extrato', forte: true, precisa: ['pdf', 'tabela'] }),
       t('investimento', 'Extrato de investimento ou previdência', 'Investment or pension statement', { leitor: 'extrato', forte: true, precisa: ['pdf', 'planilha', 'tabela'] }),
       t('seguro', 'Apólice de seguro', 'Insurance policy', { leitor: 'extrato', forte: true, precisa: ['pdf'] }),
@@ -167,14 +167,24 @@
   // cabem até três sinais que não são letra (a marca de um item, a sujeira de uma foto)
   const SECAO_DE_LAUDO = '^[^A-ZÀ-Ú\\d\\n]{0,3}(?:AN[AÁ]LISE|CONCLUS[AÃ]O|OPINI[AÃ]O|IMPRESS[AÃ]O(?: DIAGN[OÓ]STICA)?|COMENT[AÁ]RIOS?|T[EÉ]CNICA|ACHADOS)' +
     '[ \\t]*(?::(?![ \\t]*\\d)|$)';
+  // As três primeiras são de comprovante de banco; "valor pago", "data do pagamento" e "dados do pagamento" estão
+  // também no recibo de aluguel e no demonstrativo de salário, e só contam para a transferência, que exige uma marca
+  // própria (PROPRIOS); o boleto não tem marca própria, e com elas duas palavras comuns faziam um boleto
+  const COMPROVANTE_DE_BANCO = 'COMPROVANTE DE PAGAMENTO|PAGAMENTO (?:REALIZADO|EFETUADO)|CONTA DEBITADA';
+  const COMPROVANTE = COMPROVANTE_DE_BANCO + '|VALOR PAGO|DATA D[EO] PAGAMENTO|DADOS DO PAGAMENTO';
   const SINAIS = {
-    transferencia: /\bPIX\b|COMPROVANTE DE TRANSA[CÇ][AÃ]O|TRANSFER[EÊ]NCIA (?:EFETUADA|REALIZADA|ENVIADA)|TIPO DE TRANSFER[EÊ]NCIA|CHAVE PIX|ID DA TRANSA[CÇ][AÃ]O|\bTED\b|CONTA DEBITADA|QUEM RECEBEU|QUEM PAGOU|\bE2E\b|FAVORECIDO|RECEBEDOR|INSTITUI[CÇ][AÃ]O|AG[EÊ]NCIA|AUTENTICA[CÇ][AÃ]O/g,
-    boleto: /LINHA DIGIT[AÁ]VEL|BENEFICI[AÁ]RIO|NOSSO N[UÚ]MERO|PAG[AÁ]VEL (?:EM|PREFERENCIAL)|C[OÓ]D(?:IGO)?\.? DO BANCO|VENCIMENTO|CEDENTE|SACADO|AUTENTICA[CÇ][AÃ]O MEC|FICHA DE COMPENSA|RECIBO DO PAGADOR|\bBOLETO\b/g,
+    // O comprovante do app do banco (de antes do Pix também): as palavras de qualquer comprovante de pagamento
+    // (COMPROVANTE, mais abaixo) contam para os dois; com marca de transferência é transferência, sem ela é boleto
+    // ("data da transferência" só vale sozinha na linha, como rótulo do comprovante; no meio de uma frase é conversa)
+    transferencia: new RegExp('\\bPIX\\b|COMPROVANTE DE TRANS(?:A[CÇ][AÃ]O|FER[EÊ]NCIA)|TRANSFER[EÊ]NCIA (?:EFETUADA|REALIZADA|ENVIADA)|RESUMO DA TRANSFER[EÊ]NCIA|VALOR TRANSFERIDO|(?:^|\\n) *DATA DA TRANSFER[EÊ]NCIA *(?:\\n|$)' +
+      '|TIPO DE TRANSFER[EÊ]NCIA|CHAVE PIX|ID DA TRANSA[CÇ][AÃ]O|\\bTED\\b|QUEM RECEBEU|QUEM PAGOU|\\bE2E\\b|FAVORECIDO|RECEBEDOR|INSTITUI[CÇ][AÃ]O|AG[EÊ]NCIA|AUTENTICA[CÇ][AÃ]O|' + COMPROVANTE, 'g'),
+    boleto: new RegExp('LINHA DIGIT[AÁ]VEL|BENEFICI[AÁ]RIO|NOSSO N[UÚ]MERO|PAG[AÁ]VEL (?:EM|PREFERENCIAL)|C[OÓ]D(?:IGO)?\\.? DO BANCO|VENCIMENTO|CEDENTE|SACADO|AUTENTICA[CÇ][AÃ]O MEC' +
+      '|FICHA DE COMPENSA|RECIBO DO PAGADOR|\\bBOLETO\\b|C[OÓ]DIGO DE BARRAS|VALOR DO DOCUMENTO|' + COMPROVANTE_DE_BANCO, 'g'),
     consumo: /\bENEL\b|SABESP|COMG[AÁ]S|CONSIGAZ|\bCPFL\b|CEMIG|COPEL|CELESC|ULTRAGAZ|\bKWH\b|CONSUMO|LEITURA (?:ATUAL|ANTERIOR)|MEDIDOR|BANDEIRA TARIF|FATURA DE (?:ENERGIA|[AÁ]GUA|G[AÁ]S)|CONTA DE (?:LUZ|[AÁ]GUA|G[AÁ]S)|BANDA LARGA|FIBRA [OÓ]PTICA/g,
     imposto: /\bIPVA\b|\bIPTU\b|\bIRPF\b|\bITBI\b|\bDARF\b|\bGARE\b|GUIA DE (?:RECOLHIMENTO|ARRECADA)|SECRETARIA DA FAZENDA|EXERC[IÍ]CIO|IMPOSTO|LAN[CÇ]AMENTO TRIBUT|RENAVAM/g,
     multa: /AUTO DE INFRA[CÇ][AÃ]O|NOTIFICA[CÇ][AÃ]O DE (?:AUTUA|PENALIDADE)|INFRA[CÇ][AÃ]O|RENAINF|ENQUADRAMENTO|VELOCIDADE (?:MEDIDA|PERMITIDA|CONSIDERADA)|RADAR|PONTOS NA CNH|\bAIT\b/g,
     orcamento: /OR[CÇ]AMENTO|PROPOSTA|VALIDADE DA PROPOSTA|PRAZO DE ENTREGA|CONDI[CÇ][OÕ]ES DE PAGAMENTO|M[AÃ]O DE OBRA/g,
-    recibo: /\bRECIBO\b|RECEBI(?:EMOS)? DE|A IMPORT[AÂ]NCIA DE|REFERENTE A|POR SER VERDADE|QUITA[CÇ][AÃ]O/g,
+    recibo: /\bRECIBO\b|RECEBI(?:EMOS)? DE|A IMPORT[AÂ]NCIA DE|\bREFERENTE\b|POR SER VERDADE|QUITA[CÇ][AÃ]O|PARA MAIOR CLARE|FIRM[OA](?:MOS)? O PRESENTE/g,
     'informe-ir': /IMPOSTO (?:DE|SOBRE A) RENDA|INFORME DE RENDIMENTOS|COMPROVANTE DE RENDIMENTOS|ANO[- ]BASE|ANO[- ]CALEND[AÁ]RIO|DECLARA[CÇ][AÃ]O DE AJUSTE|RENDIMENTOS (?:TRIBUT|ISENTOS|SUJEITOS)|IMPOSTO (?:SOBRE A RENDA )?RETIDO|FONTE PAGADORA|BENS E DIREITOS|RECEITA FEDERAL|\bDIRF\b|\bIRPF\b/g,
     // aplicação e resgate não contam: aparecem todo dia no extrato da conta que aplica sozinha
     investimento: /INVESTIMENTO|RENDIMENTO|\bCDB\b|\bLCI\b|\bLCA\b|TESOURO DIRETO|RENTABILIDADE|COTAS?\b|PREVID[EÊ]NCIA|\bPGBL\b|\bVGBL\b|SALDO BRUTO|PATRIM[OÔ]NIO L[IÍ]QUIDO|PORTABILIDADE|APORTE/g,
@@ -243,7 +253,7 @@
   // (pontos(), em leitura/texto.js): "agência" e "conta corrente" estão no comprovante de Pix e no boleto pago, e
   // não só no extrato; "paciente" e "CRM" estão em todo papel de médico, e receita é a que traz remédio e dose
   const PROPRIOS = {
-    transferencia: /\bPIX\b|COMPROVANTE DE TRANSA[CÇ][AÃ]O|TRANSFER[EÊ]NCIA (?:EFETUADA|REALIZADA|ENVIADA)|TIPO DE TRANSFER[EÊ]NCIA|CHAVE PIX|ID DA TRANSA[CÇ][AÃ]O|\bTED\b|QUEM RECEBEU|QUEM PAGOU|\bE2E\b|FAVORECIDO|RECEBEDOR/,
+    transferencia: /\bPIX\b|COMPROVANTE DE TRANS(?:A[CÇ][AÃ]O|FER[EÊ]NCIA)|TRANSFER[EÊ]NCIA (?:EFETUADA|REALIZADA|ENVIADA)|RESUMO DA TRANSFER[EÊ]NCIA|VALOR TRANSFERIDO|(?:^|\n) *DATA DA TRANSFER[EÊ]NCIA *(?:\n|$)|TIPO DE TRANSFER[EÊ]NCIA|CHAVE PIX|ID DA TRANSA[CÇ][AÃ]O|\bTED\b|QUEM RECEBEU|QUEM PAGOU|\bE2E\b|FAVORECIDO|RECEBEDOR/,
     extrato: /EXTRATO|SALDO (?:ANTERIOR|DO DIA|EM CONTA|(?:TOTAL )?DISPON)|\bSALDO\b[^\n]{0,25}\d,\d{2}|LAN[CÇ]AMENTOS/,
     // "apólice", "segurado", "seguradora", "franquia" e "sinistro" estão também na nota fiscal de um conserto pago pelo seguro
     seguro: /PR[EÊ]MIO (?:L[IÍ]QUIDO|TOTAL)|PRE[CÇ]O TOTAL DO SEGURO|COBERTURAS?\b|VIG[EÊ]NCIA|CORRETOR|IMPORT[AÂ]NCIA SEGURADA|\bSUSEP\b/,

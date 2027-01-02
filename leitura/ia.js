@@ -345,12 +345,21 @@
   // rosto; para os outros, até ela pedir para não perguntar mais
   const precisaPerguntar = tipo => { const p = L.tipo(tipo).privacidade; return p === 'saude' || p === 'pessoal' || p === 'biometrico' || ler(AVISADO, '') !== 'sim'; };
 
+  // "Usar a IA sozinho": o papel de dinheiro que ficou sem valor vai para a IA sem perguntar. Não vai o tipo que nunca
+  // vai para a IA (semIA) nem o papel de texto com valor (recibo, orçamento: trazem nome, CPF e assinatura de uma
+  // pessoa, e só vão quando a pessoa aperta "Ler com IA")
+  const vaiSozinho = (tipo, result) => {
+    const t = L.tipo(tipo);
+    return !!(result && result.expectsValue && result.valor === null && (t.privacidade === 'financeiro' || t.privacidade === 'comum') && !t.semIA && !t.texto);
+  };
+
   L.ia = {
     provedores: () => ORDEM.map(p => ({ id: p, nome: PROVEDORES[p].nome, empresa: PROVEDORES[p].empresa, gratis: PROVEDORES[p].gratis, onde: PROVEDORES[p].onde, custo: PROVEDORES[p].custo, passos: PROVEDORES[p].passos, temChave: temChaveDe(p), copiaAberta: noCofre(p) && copiasAbertas(p) > 0, modelo: modelos()[p] || '' })),
     temChave: () => comChave().length > 0,
     provedorAtual, usarPara, guardarChave, apagarChave, tirarCopiaAberta, lerFoto, aplicar, explicar, precisaPerguntar, entender, jpegDe,
     naoPerguntarMais: () => gravar(AVISADO, 'sim'),
     sozinha: () => ler(SOZINHA, '') === 'sim',
+    vaiSozinho,
     ligarSozinha: sim => gravar(SOZINHA, sim ? 'sim' : 'nao')
   };
 })(window.Leitura);

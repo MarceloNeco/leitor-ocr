@@ -118,6 +118,7 @@
     // o comprovante de pagamento do banco: "Valor do pagamento (R$):" numa linha e o número na de baixo
     embaixo: /VALOR DO PAGAMENTO(?: ?\(? ?R\$ ?\)?)?[^A-Z0-9]*$/,
     ignorar: /MORA|MULTA|JUROS|DESCONTO|ABATIMENTO|DEDU[CÇ]|ACR[EÉ]SCIMO|ATUALIZA/,
+    sozinho: true,   // a tela do app põe o valor sozinho na linha (ver decidirValor em leitura/texto.js)
     achar, exato
   });
 })(window.Leitura);
