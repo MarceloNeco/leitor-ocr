@@ -405,6 +405,12 @@ const CASOS = [
     () => duas('cartao', 'VIA CLIENTE\nSAO PAULO SP\nCREDITO PARCELADO 1.250,00\nNSU 000000'), r => r.valor === 1250],
   ['Canhoto com o valor de cada parcela ("3 PARCELAS DE", "PARCELADO EM 3 VEZES DE"): continua sem virar o valor da compra',
     () => duas('cartao', 'VIA CLIENTE\n3 PARCELAS DE 50,00\nPARCELADO EM 3 VEZES DE 50,00\nVALOR: 150,00\nNSU 000000'), r => r.valor === 150 && !r.opcoes.includes(50)],
+  // tentado na 0.9.25 e tirado: o número embaixo de "total a pagar", igual em todas as leituras, não prova o total
+  ['Conta de consumo, imposto ou multa sem código de barras: o número embaixo de "TOTAL A PAGAR" pode ser outro (fatura anterior, item, parcela, desconto, milhar partido), e o valor fica vazio',
+    () => [['consumo', 'FATURA ANTERIOR 02/2026 150,00\n187,43'], ['consumo', 'PAGAMENTO EFETUADO EM 10/02/2026 150,00\n187,43'], ['consumo', 'FORNECIMENTO ENERGIA 03/2026 123,00\n187,43'], ['consumo', '123,00\n14,43\n187,43'],
+      ['consumo', 'R$ 14,43\nTOTAL 187,43'], ['consumo', 'J0R0S 3,20\n187,43'], ['consumo', '12,50-\n187,43'], ['consumo', '03 2026 1. 234,56'], ['consumo', '1 234,56'], ['consumo', 'I 234,56'],
+      ['imposto', '1A PARCELA 10/02/2026 100,00\n2A PARCELA 10/03/2026 100,00'], ['imposto', '3 2026 500,00\nCOTA UNICA 1.455,00'], ['multa', 'ATE 10/03/2026 COM 20% 156,18\nAPOS O VENCIMENTO 195,23']]
+      .map(([tipo, t]) => ler(tipo, ...[1, 2, 3].map(() => 'EMPRESA EXEMPLO S.A.\nTOTAL A PAGAR (R$)\n' + t)).valor), r => r.every(v => v === null)],
   ['Canhoto com "CREDITO PARCELADO 50,00 EM 3 VEZES": não dá para saber se é a parcela, e o valor fica vazio (revisão da 0.9.24)',
     () => duas('cartao', 'VIA CLIENTE\nCREDITO PARCELADO 50,00 EM 3 VEZES\nNSU 000000'), r => r.valor === null],
   ['Canhoto com "CREDITO PARCELADO 3X50,00", sem espaço: 50,00 é a parcela, não a compra',
