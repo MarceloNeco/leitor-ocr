@@ -171,7 +171,8 @@
   const SINAIS = {
     // O comprovante do app do banco (de antes do Pix também): as palavras de qualquer comprovante de pagamento
     // (COMPROVANTE, mais abaixo) contam para os dois; com marca de transferência é transferência, sem ela é boleto
-    transferencia: new RegExp('\\bPIX\\b|COMPROVANTE DE TRANS(?:A[CÇ][AÃ]O|FER[EÊ]NCIA)|TRANSFER[EÊ]NCIA (?:EFETUADA|REALIZADA|ENVIADA)|RESUMO DA TRANSFER[EÊ]NCIA|VALOR TRANSFERIDO' +
+    // ("data da transferência" só vale sozinha na linha, como rótulo do comprovante; no meio de uma frase é conversa)
+    transferencia: new RegExp('\\bPIX\\b|COMPROVANTE DE TRANS(?:A[CÇ][AÃ]O|FER[EÊ]NCIA)|TRANSFER[EÊ]NCIA (?:EFETUADA|REALIZADA|ENVIADA)|RESUMO DA TRANSFER[EÊ]NCIA|VALOR TRANSFERIDO|(?:^|\\n) *DATA DA TRANSFER[EÊ]NCIA *(?:\\n|$)' +
       '|TIPO DE TRANSFER[EÊ]NCIA|CHAVE PIX|ID DA TRANSA[CÇ][AÃ]O|\\bTED\\b|QUEM RECEBEU|QUEM PAGOU|\\bE2E\\b|FAVORECIDO|RECEBEDOR|INSTITUI[CÇ][AÃ]O|AG[EÊ]NCIA|AUTENTICA[CÇ][AÃ]O|' + COMPROVANTE, 'g'),
     boleto: new RegExp('LINHA DIGIT[AÁ]VEL|BENEFICI[AÁ]RIO|NOSSO N[UÚ]MERO|PAG[AÁ]VEL (?:EM|PREFERENCIAL)|C[OÓ]D(?:IGO)?\\.? DO BANCO|VENCIMENTO|CEDENTE|SACADO|AUTENTICA[CÇ][AÃ]O MEC' +
       '|FICHA DE COMPENSA|RECIBO DO PAGADOR|\\bBOLETO\\b|C[OÓ]DIGO DE BARRAS|VALOR DO DOCUMENTO|' + COMPROVANTE, 'g'),
@@ -248,7 +249,7 @@
   // (pontos(), em leitura/texto.js): "agência" e "conta corrente" estão no comprovante de Pix e no boleto pago, e
   // não só no extrato; "paciente" e "CRM" estão em todo papel de médico, e receita é a que traz remédio e dose
   const PROPRIOS = {
-    transferencia: /\bPIX\b|COMPROVANTE DE TRANS(?:A[CÇ][AÃ]O|FER[EÊ]NCIA)|TRANSFER[EÊ]NCIA (?:EFETUADA|REALIZADA|ENVIADA)|RESUMO DA TRANSFER[EÊ]NCIA|VALOR TRANSFERIDO|TIPO DE TRANSFER[EÊ]NCIA|CHAVE PIX|ID DA TRANSA[CÇ][AÃ]O|\bTED\b|QUEM RECEBEU|QUEM PAGOU|\bE2E\b|FAVORECIDO|RECEBEDOR/,
+    transferencia: /\bPIX\b|COMPROVANTE DE TRANS(?:A[CÇ][AÃ]O|FER[EÊ]NCIA)|TRANSFER[EÊ]NCIA (?:EFETUADA|REALIZADA|ENVIADA)|RESUMO DA TRANSFER[EÊ]NCIA|VALOR TRANSFERIDO|(?:^|\n) *DATA DA TRANSFER[EÊ]NCIA *(?:\n|$)|TIPO DE TRANSFER[EÊ]NCIA|CHAVE PIX|ID DA TRANSA[CÇ][AÃ]O|\bTED\b|QUEM RECEBEU|QUEM PAGOU|\bE2E\b|FAVORECIDO|RECEBEDOR/,
     extrato: /EXTRATO|SALDO (?:ANTERIOR|DO DIA|EM CONTA|(?:TOTAL )?DISPON)|\bSALDO\b[^\n]{0,25}\d,\d{2}|LAN[CÇ]AMENTOS/,
     // "apólice", "segurado", "seguradora", "franquia" e "sinistro" estão também na nota fiscal de um conserto pago pelo seguro
     seguro: /PR[EÊ]MIO (?:L[IÍ]QUIDO|TOTAL)|PRE[CÇ]O TOTAL DO SEGURO|COBERTURAS?\b|VIG[EÊ]NCIA|CORRETOR|IMPORT[AÂ]NCIA SEGURADA|\bSUSEP\b/,
