@@ -276,6 +276,9 @@
     return keys.length && (!fallback || counts[keys[0]] > counts[fallback]) ? keys[0] : fallback;
   }
 
+  // Duas leituras feitas de jeitos diferentes (tamanho, contraste ou giro): só assim uma confirma a outra
+  const outroJeito = (a, b) => a.size !== b.size || a.bin !== b.bin || a.rot !== b.rot || a.size === undefined;
+
   // The amount two differently processed readings agree on, or null. Two
   // readings of the same crop at the same size and rotation make the same
   // mistakes, so they do not confirm each other.
@@ -288,8 +291,7 @@
       if (bests[i] === null) continue;
       for (let j = i + 1; j < readings.length; j++) {
         if (bests[j] !== bests[i]) continue;
-        const a = readings[i], b = readings[j];
-        if (a.size !== b.size || a.bin !== b.bin || a.rot !== b.rot || a.size === undefined) return bests[i];
+        if (outroJeito(readings[i], readings[j])) return bests[i];
       }
     }
     return null;
@@ -380,7 +382,12 @@
   function buildResult(readings, tipo, codes, tilt, grandes = [], datas = []) {
     const def = L.tipo(tipo);
     const expectsValue = def.vitais.includes('Valor');
-    const parsed = readings.map(r => parseDocument(r.text, tipo));
+    let parsed = readings.map(r => parseDocument(r.text, tipo));
+    // Papel antigo: a data de mais de cinco anos que duas leituras feitas de jeitos diferentes leram igual (ou que
+    // veio no texto exato de um arquivo) é a do papel, e as leituras são refeitas contando com ela. Antes o cupom
+    // de 2021 saía com o ano atual, e o comprovante de Pix de 2021 saía sem data
+    const antigas = new Set(readings.flatMap((r, i) => parsed[i].velhas.filter(d => r.exato || readings.some((q, j) => j !== i && parsed[j].velhas.includes(d) && outroJeito(r, q)))));
+    if (antigas.size) parsed = readings.map(r => parseDocument(r.text, tipo, antigas));
     // A value carried by a code with check digits (boleto) is exact and wins
     const codigo = def.exato ? def.exato(readings, codes) : null;
     const decidido = expectsValue && !def.soCodigo && !(codigo && codigo.semTexto) ? decidirValor(readings, tipo, grandes) : { valor: null, fonte: null };
@@ -469,7 +476,7 @@
     if (def.dataDaCompra) {
       const dataDe = p => (p.fields.find(x => x.key === 'Data') || {}).val, dm = v => v.slice(0, 6);
       const lidas = parsed.map(dataDe).filter(Boolean), vistas = parsed.flatMap(p => p.datas);
-      const relidasP = datas.map(t => parseDocument(t, tipo)), relidas = relidasP.map(dataDe).filter(Boolean);
+      const relidasP = datas.map(t => parseDocument(t, tipo, antigas)), relidas = relidasP.map(dataDe).filter(Boolean);
       const vezes = (lista, v) => lista.filter(x => dm(x) === dm(v)).length;
       const votos = lidas.length ? lidas.concat(relidas.filter(v => vezes(vistas, v))) : relidas.filter(v => vezes(relidas, v) >= 2);
       const f = fields.find(x => x.key === 'Data');
@@ -532,7 +539,9 @@
   }
 
   const NASCIMENTO = /(?:\bDATA|\bDT\.?)\s?(?:DE\s|DO\s)?NASC\w*\.?\W*$|\bNASC(?:IMENTO)?\.?\s?:\W*$|\bD\.?\s?N\.?\s?:\W*$/;
-  function parseDocument(rawText, tipo) {
+  // antigas (opcional): as datas de mais de cinco anos que buildResult confirmou (antigasConfirmadas); só essas
+  // valem com o ano como está escrito num papel de dinheiro
+  function parseDocument(rawText, tipo, antigas = null) {
     const def = L.tipo(tipo);
     const textUpper = (rawText || '').toUpperCase();
     const lines = textUpper.split('\n').map(l => l.trim()).filter(Boolean);
@@ -552,6 +561,7 @@
 
     // 3. Data: dd/mm/aaaa ou dd/mm/aa, only real dates; the most repeated wins
     const dates = {}, anosLidos = new Set();   // anosLidos: as datas cujo ano é o que está escrito (anoDaCompra não trocou)
+    const velhas = new Set();                  // as datas de papel de dinheiro com ano de mais de cinco anos atrás, como escritas
     const dateRe = /\b(\d{2})[\/\.-](\d{2})[\/\.-](\d{2,4})\b/g;
     // "05. 03. 2026" (ponto e espaço, como nos papéis de fora): a mesma data sem os espaços
     const textDatas = mesEmNumero(textUpper).replace(/\b(\d{2})\s?([\/.])\s?(\d{2})\s?\2\s?(\d{4})\b/g, '$1$2$3$2$4');
@@ -566,7 +576,13 @@
       // does not last that long; "2020" and "2006" came out of "2026")
       const minYear = def.vitais.includes('Valor') ? new Date().getFullYear() - 5 : 1900;
       if (d < 1 || d > 31 || mo < 1 || mo > 12) continue;
-      if (def.dataDaCompra) y = anoDaCompra(d, mo, y);
+      // O papel de dinheiro de mais de cinco anos (de 1990 para cá): uma leitura sozinha pode ter errado o ano
+      // ("2020" no lugar de "2026"), e a data dela continua sendo tratada como ano mal lido; confirmada em outra
+      // leitura (antigas), vale como está escrita
+      const velha = def.vitais.includes('Valor') && y < minYear && y >= 1990;
+      if (velha) velhas.add(`${dm[1]}/${dm[2]}/${y}`);
+      if (velha && antigas && antigas.has(`${dm[1]}/${dm[2]}/${y}`)) { /* o ano é o que está escrito */ }
+      else if (def.dataDaCompra) y = anoDaCompra(d, mo, y);
       else if (y < minYear || y > new Date().getFullYear() + 1) continue;
       if (!y) continue;
       const key = `${dm[1]}/${dm[2]}/${y}`;
@@ -635,7 +651,7 @@
       }
     });
 
-    return { fields: orderedResult, candidatos, ignorados: [...ignorados], datas: dateKeys, anosLidos: [...anosLidos] };
+    return { fields: orderedResult, candidatos, ignorados: [...ignorados], datas: dateKeys, anosLidos: [...anosLidos], velhas: [...velhas] };
   }
 
   // Every money-looking number in the text, ranked. Lines that never hold
