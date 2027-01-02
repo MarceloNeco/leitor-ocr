@@ -324,6 +324,10 @@
   // que vem antes dele, e duas leituras podem perder igual. Outra leitura com o milhar põe o valor em dúvida
   const comMilhar = (maior, menor) => maior >= 1000 && maior > menor && maior.toFixed(2).endsWith(menor.toFixed(2)) && maior.toFixed(2).length - menor.toFixed(2).length <= 3;
 
+  // Os valores que estão sozinhos na linha (no máximo com a sujeira de um "R$" mal lido na frente)
+  const SOZINHO = /^[^\dA-Za-zÀ-ÿ]{0,6}(?:[A-Za-z]{1,2}[^\dA-Za-zÀ-ÿ]{0,3})?(\d{1,3}(?:\.\d{3})*,\d{2})[^\dA-Za-zÀ-ÿ]{0,3}$/;
+  const sozinhos = text => String(text || '').split('\n').map(l => (l.trim().match(SOZINHO) || [])[1]).filter(Boolean).map(v => parseFloat(v.replace(/\./g, '').replace(',', '.')));
+
   function decidirValor(readings, tipo, grandes = []) {
     const regular = agreedValue(readings, tipo);
     const forte = valorGrande(grandes, 3), fraco = valorGrande(grandes, 2);
@@ -348,6 +352,17 @@
       const visto = readings.some(r => r !== neural && parseDocument(r.text, tipo).candidatos.slice(0, 2).some(c => c.num === nBest))
         || grandes.some(g => g.valor === nBest && g.conf >= 60);
       if (visto) return { valor: nBest, fonte: 'neural' };
+    }
+    // A tela do app do banco põe o valor sozinho na linha, em letra grande, e o "R$" dele sai como símbolo numa das
+    // leituras. O valor que uma leitura achou (com "R$" ou palavra) e que outra, feita de outro jeito e sem valor
+    // nenhum dela, leu igual sozinho na linha foi lido duas vezes. Só nos leitores que pedem (def.sozinho: os
+    // comprovantes de banco, de poucos números), e só quando nenhuma leitura achou outro valor
+    if (L.tipo(tipo).sozinho && !fraco) {
+      const ps = readings.map(r => parseDocument(r.text, tipo).candidatos[0]);
+      const achados = [...new Set(ps.filter(Boolean).map(c => c.num))];
+      const x = achados.length === 1 ? achados[0] : null;
+      const visto = x !== null && readings.some((a, i) => ps[i] && readings.some((b, j) => !ps[j] && outroJeito(a, b) && sozinhos(b.text).includes(x)));
+      if (visto) return { valor: x, fonte: 'leituras' };
     }
     return forte ? { valor: forte.valor, fonte: 'grande' } : { valor: null, fonte: null };
   }
