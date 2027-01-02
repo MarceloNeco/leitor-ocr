@@ -1068,7 +1068,7 @@ Medido como na 0.9.24: as leituras guardadas dos 207 arquivos do dono (250 papé
 
 Um papel melhorou e nada mais mudou, nem nos 50 comprovantes de 2026 medidos antes.
 
-Testes: `campos-do-papel.js` 155 de 155, `tipo-do-papel.js` 128 de 128, `offline.js` ainda rodando (resultado entra antes de publicar). Uma revisão independente, antes de publicar, reproduziu cinco achados (dois críticos, todos na regra da conta de luz e no sinal do recibo); cada um virou teste vermelho, a regra da conta de luz saiu e o sinal do recibo ficou mais exigente.
+Testes: `campos-do-papel.js` 155 de 155, `tipo-do-papel.js` 128 de 128, `offline.js` 171 de 171. Uma revisão independente, antes de publicar, reproduziu cinco achados (dois críticos, todos na regra da conta de luz e no sinal do recibo); cada um virou teste vermelho, a regra da conta de luz saiu e o sinal do recibo ficou mais exigente.
 
 ## Resultado da 0.9.24 (segunda rodada do treino no conjunto inteiro; pedido 52, 02/01/2027)
 
