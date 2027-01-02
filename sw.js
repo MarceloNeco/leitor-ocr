@@ -40,6 +40,8 @@ const ARQUIVOS = [
   './leitores/extrato.js',
   './leitores/cartao-plastico.js',
   './leitores/os-oficina.js',
+  './leitores/recibo.js',
+  './leitores/orcamento.js',
   './leitura/varios.js',
   './leitores/nfce.js',
   './leitores/transferencia.js',

@@ -216,7 +216,7 @@ const CASOS = [
     () => ler('orcamento', ORCAMENTO('Prazo de entrega: 30 dias'), ORCAMENTO('Prazo de entrega: 30 dias')), r => r.valor === null],
   ['Orçamento com o total dos produtos e o total geral (dois totais): o campo fica vazio, com os dois como opção',
     () => { const t = ORCAMENTO('Total dos produtos e serviços: 12.000,00\nFrete: 500,00\nTOTAL GERAL: 12.500,00'); const r = L.texto.buildResult([leitura(t, 1), leitura(t, 2)], 'orcamento', [], 0, [], []); return { valor: r.valor, opcoes: r.candidates }; },
-    r => r.valor === null || r.valor === 12500],
+    r => r.valor === null && r.opcoes.includes(12000) && r.opcoes.includes(12500)],
   ['Orçamento com duas opções de total (opção 1 e opção 2): o campo fica vazio',
     () => ler('orcamento', ORCAMENTO('Opção 1 - Total: R$ 5.000,00\nOpção 2 - Total: R$ 7.000,00'), ORCAMENTO('Opção 1 - Total: R$ 5.000,00\nOpção 2 - Total: R$ 7.000,00')), r => r.valor === null],
   ['Orçamento com o subtotal, o desconto e o total: vale o total',

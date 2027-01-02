@@ -346,6 +346,14 @@
     const regular = agreedValue(readings, tipo);
     const forte = valorGrande(grandes, 3), fraco = valorGrande(grandes, 2);
     if (regular !== null && fraco && fraco.valor !== regular) return { valor: null, fonte: null };
+    // O recibo e o orçamento têm um valor só (def.unico). Outro valor diferente em qualquer leitura (o total do
+    // serviço e o sinal recebido, duas opções de orçamento, um dígito lido errado) deixa o campo vazio, com todos
+    // como opção; e sem duas leituras de acordo não vale o número em letra grande, que num orçamento é qualquer preço
+    if (L.tipo(tipo).unico) {
+      const outros = [...new Set(readings.flatMap(r => parseDocument(r.text, tipo).candidatos.map(c => c.num)))].filter(n => n !== regular);
+      if (regular === null) return { valor: null, fonte: null };
+      return outros.length ? { valor: null, fonte: null, opcoes: [regular].concat(outros) } : { valor: regular, fonte: 'leituras' };
+    }
     // two readings agree, but another reading of the same paper has an amount
     // one digit away (a cupom: "A PAGAR 108,47" twice, "MASTER CREDITO 108,42"):
     // in doubt, offer both instead of filling the wrong one
