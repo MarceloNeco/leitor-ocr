@@ -791,9 +791,10 @@
       }
       if (fora) return;
       // "R$42086" (vírgula perdida na leitura): só vale com palavra-chave
-      // na linha, e ainda precisa de outra leitura concordando. No recibo e no orçamento (def.unico) não vale:
-      // neles o valor redondo é escrito sem centavos ("R$ 1500"), e a regra fazia dele 15,00 nas duas leituras
-      if (!found && keyword && !def.unico) {
+      // na linha, e ainda precisa de outra leitura concordando. Só no papel impresso na loja (def.dataDaCompra), que
+      // sempre traz os centavos: no recibo, no orçamento e no comprovante de banco o valor redondo pode vir sem
+      // centavos ("R$ 1500"), e a regra fazia dele 15,00 nas duas leituras
+      if (!found && keyword && def.dataDaCompra) {
         // "R$ 276 49": a vírgula lida como espaço; os centavos são os dois dígitos depois do espaço
         // (antes a regra de baixo pegava só o "276" e dava 2,76, igual em três leituras)
         const spaced = clean.match(/R\$\s?(\d{1,5})\s(\d{2})(?![\d.,])/);
