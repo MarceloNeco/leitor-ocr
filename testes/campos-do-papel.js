@@ -38,6 +38,24 @@ const ANTIGA = (() => {
 })();
 const NOTA_ANTIGA = data => NOTA_SERVICO.replace('10/03/2026', data);
 
+// um papel de sete anos atrás (dia e mês de 60 dias atrás): mais velho do que os cinco anos que a regra da data aceitava
+const VELHA = (() => {
+  const d = new Date(Date.now() - 60 * 86400000), dd = String(d.getDate()).padStart(2, '0'), mm = String(d.getMonth() + 1).padStart(2, '0');
+  return { certa: `${dd}/${mm}/${d.getFullYear() - 7}`, recente: `${dd}/${mm}/${d.getFullYear()}`, doisDigitos: `${dd}/${mm}/${String(d.getFullYear() - 7).slice(2)}` };
+})();
+const CUPOM_DE = data => CUPOM.replace('10/03/2026', data);
+const PIX_DE = data => 'BANCO EXEMPLO\nComprovante de transferência Pix\nValor R$ 150,00\nData do pagamento ' + data + '\nQuem recebeu\nNome: Fulano Exemplo\nID da transação E000';
+// o texto que veio de um arquivo (PDF com texto): exato, uma leitura só
+const lerArquivo = (tipo, texto) => {
+  const r = L.texto.buildResult([Object.assign(leitura(texto, undefined), { exato: true })], tipo, [], 0, [], []);
+  return { data: (r.fields.find(f => f.key === 'Data') || {}).val || '' };
+};
+// duas leituras feitas do mesmo jeito (mesmo tamanho, contraste e giro) erram igual: uma não confirma a outra
+const lerIguais = (tipo, texto) => {
+  const r = L.texto.buildResult([leitura(texto, 1), leitura(texto, 1)], tipo, [], 0, [], []);
+  return { data: (r.fields.find(f => f.key === 'Data') || {}).val || '' };
+};
+
 // um campo qualquer do papel (os casos do canhoto olham a autorização)
 const campoDe = (tipo, chave, ...textos) => {
   const r = L.texto.buildResult(textos.map((t, i) => leitura(t, i + 1)), tipo, [], 0, [], []);
@@ -109,6 +127,30 @@ const CASOS = [
     () => ler('nfce', NOTA_ANTIGA(ANTIGA.malLida), NOTA_ANTIGA(ANTIGA.certa), NOTA_ANTIGA(ANTIGA.malLida) + '\nObrigado'), r => r.data === ANTIGA.certa],
   ['Ano mal lido em todas as leituras continua valendo o ano mais recente, como antes',
     () => ler('nfce', NOTA_ANTIGA(ANTIGA.malLida), NOTA_ANTIGA(ANTIGA.malLida) + '\nObrigado'), r => r.data === ANTIGA.recente],
+  // ---- Data de papel antigo (treino de 02/01/2027: nos papéis de mais de cinco anos o app trocava o ano pelo atual,
+  // ou deixava a data vazia). O ano como está escrito vale quando duas leituras feitas de jeitos diferentes o leram igual
+  ['Cupom de sete anos atrás, com o ano lido igual em duas leituras: a data é a do papel (hoje falha: mostra o ano atual)',
+    () => ler('nfce', CUPOM_DE(VELHA.certa), CUPOM_DE(VELHA.certa) + '\nObrigado'), r => r.data === VELHA.certa],
+  ['Canhoto de sete anos atrás com o ano em dois dígitos, igual em duas leituras: a data é a do papel (hoje falha: mostra o ano atual)',
+    () => ler('cartao', 'VIA CLIENTE\nVALOR: 35,00\n' + VELHA.doisDigitos + ' 12:30', 'VIA CLIENTE\nVALOR: 35,00\n' + VELHA.doisDigitos + ' 12:30\nNSU 000000'), r => r.data === VELHA.certa],
+  ['Cupom com o ano antigo numa leitura só e o ano atual na outra: vale o atual (uma leitura sozinha pode ter errado o ano)',
+    () => ler('nfce', CUPOM_DE(VELHA.certa), CUPOM_DE(VELHA.recente) + '\nObrigado'), r => r.data === VELHA.recente],
+  ['Cupom com o ano antigo numa leitura só e nenhuma data na outra: continua o ano mais recente, como antes',
+    () => ler('nfce', CUPOM_DE(VELHA.certa), CUPOM.replace('10/03/2026 12:30', 'Obrigado')), r => r.data === VELHA.recente],
+  ['Cupom com o ano antigo igual em duas leituras feitas do mesmo jeito: uma não confirma a outra, continua o ano mais recente',
+    () => lerIguais('nfce', CUPOM_DE(VELHA.certa)), r => r.data === VELHA.recente],
+  ['Comprovante de Pix de sete anos atrás, data igual em duas leituras: a data aparece (hoje falha: fica vazia)',
+    () => ler('transferencia', PIX_DE(VELHA.certa), PIX_DE(VELHA.certa) + '\nObrigado'), r => r.data === VELHA.certa],
+  ['Comprovante de Pix com a data antiga numa leitura só: continua sem data, como antes',
+    () => ler('transferencia', PIX_DE(VELHA.certa), PIX_DE('')), r => r.data === ''],
+  ['Comprovante de Pix de sete anos atrás em arquivo (texto exato): a data vale com uma leitura só (hoje falha: fica vazia)',
+    () => lerArquivo('transferencia', PIX_DE(VELHA.certa)), r => r.data === VELHA.certa],
+  ['Cupom em arquivo (texto exato) de sete anos atrás: a data é a do papel (hoje falha: mostra o ano atual)',
+    () => lerArquivo('nfce', CUPOM_DE(VELHA.certa)), r => r.data === VELHA.certa],
+  ['Ano de antes de 1990 igual em duas leituras não é aceito: em papel de dinheiro é ano mal lido, como antes',
+    () => ler('transferencia', PIX_DE(VELHA.certa.slice(0, 6) + '1975'), PIX_DE(VELHA.certa.slice(0, 6) + '1975') + '\nObrigado'), r => r.data === ''],
+  ['Ano futuro igual em duas leituras continua sem valer, como antes',
+    () => ler('transferencia', PIX_DE(VELHA.certa.slice(0, 6) + (new Date().getFullYear() + 40)), PIX_DE(VELHA.certa.slice(0, 6) + (new Date().getFullYear() + 40)) + '\nObrigado'), r => r.data === ''],
   ['A data de nascimento não é a data do papel: vale a de emissão (hoje falha: mostra a de nascimento)',
     () => ler('livre', 'FICHA\nData de nascimento: 12/05/1980\nData de emissão: 10/03/2026', 'FICHA\nData de nascimento: 12/05/1980\nData de emissão: 10/03/2026'), r => r.data === '10/03/2026'],
   ['Papel que só tem a data de nascimento fica sem data (hoje falha: mostra a de nascimento)',
