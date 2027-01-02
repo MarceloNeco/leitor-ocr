@@ -275,12 +275,15 @@
   const NOMES = ['JANEIRO', 'FEVEREIRO', 'MARCO', 'ABRIL', 'MAIO', 'JUNHO', 'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'];
   const SEM_DATA = /\b(?:LEI|DECRETO|RESOLU[CÇ][AÃ]O|PORTARIA|MEDIDA PROVIS[OÓ]RIA|INSTRU[CÇ][AÃ]O NORMATIVA|NASC\w*|FUNDAD[OA]S?|V[AÁ]LID[OA]S?|VALIDADE|VENCIMENTO|PRAZO|SORTEIO|PROMO[CÇ]\w*|DESDE)\b/;
   const LIGADA = /(,?)\s*\b(EM|DIA|DE|D[OA]|AT[EÉ]|AOS?|N[OA])\W*$/;
+  // "Ata da assembleia geral (em outra linha ou não) realizada em 10 de março de 2026": a data da ata, apesar do "em".
+  // Só no título da ata: "contrato assinado em", "cirurgia realizada em" e "emitida em" são fatos que o texto cita
+  const ATA = /(?:^|\n)\W*ATA D[AE]\b(?![^\d]*(?:SER[AÁ]|ANTERIOR))[^\d]{0,160}\bREALIZAD[OA] EM\s*$/;
   const fechoDoPapel = linha => {
     if (!/^[^\d\n]{0,40}$/.test(linha) || SEM_DATA.test(linha)) return false;
     const fim = linha.match(LIGADA);
     return !fim || (fim[1] === ',' && fim[2] === 'EM');
   };
-  function mesEmNumero(texto, extenso = null) {
+  function mesEmNumero(texto, extenso = null, ata = null) {
     return texto.replace(/\b(\d{2})([\/-])([A-Z0-9]{3})\2(\d{2}|\d{4})\b/g, (tudo, d, sep, m, a) => {
       const serve = MESES.includes(m) ? [m] : MESES.filter(mes => [0, 1, 2].filter(i => mes[i] === m[i]).length === 2);
       return serve.length === 1 ? `${d}/${String(MESES.indexOf(serve[0]) + 1).padStart(2, '0')}/${a}` : tudo;
@@ -288,9 +291,11 @@
       const nome = m.replace('Ç', 'C');
       const serve = NOMES.includes(nome) ? [nome] : NOMES.filter(n => n.length === nome.length && [...n].filter((c, i) => c !== nome[i]).length === 1);
       const linha = inteiro.slice(inteiro.lastIndexOf('\n', pos) + 1, pos) + antes;
-      if (serve.length !== 1 || !fechoDoPapel(linha)) return tudo;
+      const inicio = inteiro.lastIndexOf('\n', pos);
+      const daAta = ATA.test(inteiro.slice(inteiro.lastIndexOf('\n', inicio - 1) + 1, pos) + antes);
+      if (serve.length !== 1 || !(daAta || fechoDoPapel(linha))) return tudo;
       const data = `${d.padStart(2, '0')}/${String(NOMES.indexOf(serve[0]) + 1).padStart(2, '0')}/${a}`;
-      if (extenso) extenso.add(data);
+      if (daAta ? ata : extenso) (daAta ? ata : extenso).add(data);
       return antes + data;
     });
   }
@@ -446,7 +451,7 @@
   function buildResult(readings, tipo, codes, tilt, grandes = [], datas = []) {
     const def = L.tipo(tipo);
     const expectsValue = def.vitais.includes('Valor');
-    let parsed = readings.map(r => parseDocument(r.text, tipo));
+    let parsed = readings.map(r => parseDocument(r.text, tipo, null, { exato: r.exato }));
     // Papel antigo: a data de mais de cinco anos que duas leituras feitas de jeitos diferentes leram igual (ou que
     // veio no texto exato de um arquivo) é a do papel, e as leituras são refeitas contando com ela. Antes o cupom
     // de 2021 saía com o ano atual, e o comprovante de Pix de 2021 saía sem data
@@ -454,7 +459,9 @@
     // coisa ("contrato de...") ou é o ano mal lido ("2020" no lugar de "2026"), e fica como antes
     const deAgora = parsed.some(p => p.anosLidos.length);
     const antigas = new Set(deAgora ? [] : readings.flatMap((r, i) => parsed[i].velhas.filter(d => r.exato || readings.some((q, j) => j !== i && parsed[j].velhas.includes(d) && outroJeito(r, q)))));
-    if (antigas.size) parsed = readings.map(r => parseDocument(r.text, tipo, antigas));
+    // a data que uma leitura chamou de nascimento não é a do papel nas outras, em que o rótulo saiu ilegível
+    const nascimentos = new Set(parsed.flatMap(p => p.nascimentos));
+    if (antigas.size || parsed.some(p => p.datas.some(d => nascimentos.has(d)))) parsed = readings.map(r => parseDocument(r.text, tipo, antigas, { nascimentos, exato: r.exato }));
     // A value carried by a code with check digits (boleto) is exact and wins
     const codigo = def.exato ? def.exato(readings, codes) : null;
     const decidido = expectsValue && !def.soCodigo && !(codigo && codigo.semTexto) ? decidirValor(readings, tipo, grandes) : { valor: null, fonte: null };
@@ -558,6 +565,19 @@
         if (f) f.val = melhor; else fields.push({ key: 'Data', val: melhor });
       }
     }
+    // A chave de acesso da nota diz o ano e o mês da emissão. O bloco da data de compra, acima, pode ter trocado ou
+    // tirado o ano (a nota de mais de cinco anos) ou posto de volta a data que não bate com a chave: vale a data que
+    // alguma leitura trouxe nesse mês e ano; sem nenhuma, a data que não bate sai
+    const chaveNota = def.dataDaCompra ? readings.map(r => parseChave(r.text)).find(Boolean) : null;
+    if (chaveNota) {
+      const fim = `${chaveNota.mes}/${chaveNota.ano}`, curta = `${chaveNota.mes}/${chaveNota.ano.slice(2)}`, f = fields.find(x => x.key === 'Data');
+      if (!f || f.val.slice(3) !== fim) {
+        const doMes = readings.flatMap(r => (String(r.text || '').match(/\b\d{2}[\/.-]\d{2}[\/.-](?:\d{4}|\d{2})\b/g) || []).map(d => d.replace(/[.-]/g, '/'))).filter(d => (d.slice(3) === fim || d.slice(3) === curta) && +d.slice(0, 2) >= 1 && +d.slice(0, 2) <= new Date(+chaveNota.ano, +chaveNota.mes, 0).getDate());
+        const val = mostCommon(doMes.map(d => ({ fields: [{ key: 'Data', val: `${d.slice(0, 2)}/${fim}` }] })), 'Data', null);
+        if (f) fields.splice(fields.indexOf(f), 1);
+        if (val) fields.push({ key: 'Data', val });
+      }
+    }
     // Fields that came with the code (due date, bank) are exact too
     if (codigo) Object.entries(codigo.campos).forEach(([key, val]) => {
       const f = fields.find(x => x.key === key);
@@ -606,9 +626,10 @@
   }
 
   const NASCIMENTO = /(?:\bDATA|\bDT\.?)\s?(?:DE\s|DO\s)?NASC\w*\.?\W*$|\bNASC(?:IMENTO)?\.?\s?:\W*$|\bD\.?\s?N\.?\s?:\W*$/;
+  const IDADE = /^\s*\(?\d{1,3}\s?A(?:NOS?)?\b\W{0,3}\d{1,2}\s?M(?:ES(?:ES)?)?\b\W{0,3}(?:E\s)?\d{1,2}\s?D(?:IAS?)?\b/;
   // antigas (opcional): as datas de mais de cinco anos que buildResult confirmou (antigasConfirmadas); só essas
   // valem com o ano como está escrito num papel de dinheiro
-  function parseDocument(rawText, tipo, antigas = null) {
+  function parseDocument(rawText, tipo, antigas = null, { nascimentos = null, exato = false } = {}) {
     const def = L.tipo(tipo);
     const textUpper = (rawText || '').toUpperCase();
     const lines = textUpper.split('\n').map(l => l.trim()).filter(Boolean);
@@ -628,11 +649,15 @@
 
     // 3. Data: dd/mm/aaaa ou dd/mm/aa, only real dates; the most repeated wins
     const dates = {}, anosLidos = new Set();   // anosLidos: as datas cujo ano é o que está escrito (anoDaCompra não trocou)
+    const deNascimento = new Set();
     const velhas = new Set();                  // as datas de papel de dinheiro com ano de mais de cinco anos atrás, como escritas
     const dateRe = /\b(\d{2})[\/\.-](\d{2})[\/\.-](\d{2,4})\b/g;
     // "05. 03. 2026" (ponto e espaço, como nos papéis de fora): a mesma data sem os espaços
-    const fecho = new Set();
-    const textDatas = mesEmNumero(textUpper, fecho).replace(/\b(\d{2})\s?([\/.])\s?(\d{2})\s?\2\s?(\d{4})\b/g, '$1$2$3$2$4');
+    const fecho = new Set(), ata = new Set();
+    let textDatas = mesEmNumero(textUpper, fecho, ata).replace(/\b(\d{2})\s?([\/.])\s?(\d{2})\s?\2\s?(\d{4})\b/g, '$1$2$3$2$4');
+    // "5/3/2026", "05/3/2026" no texto exato de um arquivo: a mesma data com os zeros. Na foto não: um número só
+    // costuma ser a leitura que perdeu o outro ("1/03/2026" no lugar de "11/03/2026")
+    if (exato) textDatas = textDatas.replace(/(^|[^\d\/.-])(\d{1,2})\/(\d{1,2})\/(\d{4})(?![\d\/])/g, (tudo, a, d, m, y) => `${a}${d.padStart(2, '0')}/${m.padStart(2, '0')}/${y}`);
     let dm;
     while ((dm = dateRe.exec(textDatas)) !== null) {
       let yr = dm[3];
@@ -662,12 +687,16 @@
       const antes = line.slice(0, dm.index - lineStart);
       const acima = textDatas.slice(textDatas.lastIndexOf('\n', lineStart - 2) + 1, Math.max(0, lineStart - 1));
       // "cliente desde 10/05/2010", "estabelecimento desde...": não é a data do papel
-      if (NASCIMENTO.test(antes) || (/^\W*$/.test(antes) && NASCIMENTO.test(acima)) || /\bDESDE\W*$/.test(antes)) continue;
+      // nem a data seguida da idade ("10/05/1980 46a 2m 3d"), nem a que outra leitura da mesma foto chamou de nascimento
+      // (só a de dois anos atrás ou mais: com as colunas embaralhadas, o rótulo cai em cima da data do próprio exame)
+      const antiga = y <= new Date().getFullYear() - 2;
+      if (NASCIMENTO.test(antes) || (/^\W*$/.test(antes) && NASCIMENTO.test(acima)) || (antiga && IDADE.test(line.slice(dm.index - lineStart + dm[0].length)))) { if (antiga) deNascimento.add(key); continue; }
+      if ((nascimentos && nascimentos.has(key)) || /\bDESDE\W*$/.test(antes)) continue;
       // a data sozinha na linha, logo abaixo do rótulo da data do próprio acontecimento (a tela do app do banco:
       // "data da transferência" numa linha, a data na de baixo), vale como a data com o rótulo na mesma linha.
       // "data de vencimento", "data de validade" e "data do agendamento" em cima não contam
       const rotulada = /^\W*$/.test(antes) && /^\W*DATA(?: E HORA)?(?: D[AEO] (?:TRANSFER[EÊ]NCIA|PAGAMENTO|COMPRA|OPERA[CÇ][AÃ]O|TRANSA[CÇ][AÃ]O|EMISS[AÃ]O|VENDA))?\W*$/.test(acima);
-      dates[key] = (dates[key] || 0) + (/EMISS|\bDATA\b|COMPRA|VENDA|PAGAMENTO/.test(line) || rotulada || fecho.has(`${dm[1]}/${dm[2]}/${yr}`) ? 2 : 1);
+      dates[key] = (dates[key] || 0) + (/EMISS|\bDATA\b|COMPRA|VENDA|PAGAMENTO/.test(line) || rotulada || fecho.has(`${dm[1]}/${dm[2]}/${yr}`) ? 2 : 1) + (!fecho.size && ata.has(`${dm[1]}/${dm[2]}/${yr}`) ? 10 : 0);
     }
     const dateKeys = Object.keys(dates).sort((a, b) => dates[b] - dates[a]);
     if (dateKeys.length) fieldsMap['Data'] = dateKeys[0];
@@ -726,7 +755,7 @@
       }
     });
 
-    return { fields: orderedResult, candidatos, ignorados: [...ignorados], datas: dateKeys, anosLidos: [...anosLidos], velhas: [...velhas] };
+    return { fields: orderedResult, candidatos, ignorados: [...ignorados], datas: dateKeys, anosLidos: [...anosLidos], velhas: [...velhas], nascimentos: [...deNascimento] };
   }
 
   // Every money-looking number in the text, ranked. Lines that never hold

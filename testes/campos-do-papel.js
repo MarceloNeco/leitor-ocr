@@ -77,6 +77,9 @@ const PERTO = (() => {
 const PIX_COM = (antes, data) => 'Comprovante de Pix\n' + antes + '\nValor R$ 150,00\n' + data + ' às 14:22\nQuem recebeu\nFulano Exemplo';
 const TELA_JUROS = doc => 'pagamento realizado\n& 512,00\nvalor pago via boleto\n' + doc + '\njuros 32,00\nrealizado em\n09/03/2026';
 
+// nota fiscal com uma chave de acesso inventada (CNPJ de zeros, emissão em março de 2019, dígito verificador certo)
+const NOTA_COM_CHAVE = data => 'DANFE\nDocumento Auxiliar da Nota Fiscal Eletrônica\nCHAVE DE ACESSO\n3519 0300 0000 0000 0000 5500 1000 0001 2310 0000 0008\nDATA DA EMISSÃO ' + data + '\nVALOR TOTAL DA NOTA 35,00';
+
 // um campo qualquer do papel (os casos do canhoto olham a autorização)
 const campoDe = (tipo, chave, ...textos) => {
   const r = L.texto.buildResult(textos.map((t, i) => leitura(t, i + 1)), tipo, [], 0, [], []);
@@ -395,7 +398,63 @@ const CASOS = [
   ['Com "usar a IA sozinho", o recibo e o orçamento sem valor não vão sozinhos para a IA; o canhoto sem valor continua indo e a OS de oficina nunca vai (hoje falha)',
     () => { const t = 'RECIBO\nRecebi de Fulano de Tal\nReferente a consulta';
       return L.ia.vaiSozinho ? ['recibo', 'orcamento', 'cartao', 'os_oficina'].map(tipo => L.ia.vaiSozinho(tipo, L.texto.buildResult([leitura(t, 1), leitura(t, 2)], tipo, [], 0, [], []))) : 'sem a função'; },
-    r => JSON.stringify(r) === '[false,false,true,false]']
+    r => JSON.stringify(r) === '[false,false,true,false]'],
+
+  // ---- Treino, segunda rodada (0.9.24)
+  ['Canhoto com o valor na linha "CREDITO PARCELADO": é o valor da compra (hoje falha: a linha era pulada por causa de "parcela")',
+    () => duas('cartao', 'VIA CLIENTE\nSAO PAULO SP\nCREDITO PARCELADO 1.250,00\nNSU 000000'), r => r.valor === 1250],
+  ['Canhoto com o valor de cada parcela ("3 PARCELAS DE", "PARCELADO EM 3 VEZES DE"): continua sem virar o valor da compra',
+    () => duas('cartao', 'VIA CLIENTE\n3 PARCELAS DE 50,00\nPARCELADO EM 3 VEZES DE 50,00\nVALOR: 150,00\nNSU 000000'), r => r.valor === 150 && !r.opcoes.includes(50)],
+  ['Canhoto com "CREDITO PARCELADO 50,00 EM 3 VEZES": não dá para saber se é a parcela, e o valor fica vazio (revisão da 0.9.24)',
+    () => duas('cartao', 'VIA CLIENTE\nCREDITO PARCELADO 50,00 EM 3 VEZES\nNSU 000000'), r => r.valor === null],
+  ['Canhoto com "CREDITO PARCELADO 3X50,00", sem espaço: 50,00 é a parcela, não a compra',
+    () => duas('cartao', 'VIA CLIENTE\nCREDITO PARCELADO 3X50,00\nNSU 000000'), r => r.valor === null && !r.opcoes.includes(50)],
+  ['Carta que cita a certidão "emitida em" (a linha quebra antes de "emitida"): vale a data da carta',
+    () => duas('livre', 'Segue a certidão\nemitida em 10 de janeiro de 2020.\nCidade Exemplo, 5 de março de 2026'), r => r.data === '05/03/2026'],
+  ['Ata com "assembleia realizada em" e a data por extenso: é a data do papel (hoje falha)',
+    () => duas('livre', 'ATA DA ASSEMBLEIA REALIZADA EM 10 DE MARÇO DE 2026\nOs presentes aprovaram as contas.'), r => r.data === '10/03/2026'],
+  ['Arquivo de laudo com "Data: 05/3/2026" (mês com um número só, texto exato): é a data do papel (hoje falha)',
+    () => lerArquivo('resultado-exame', 'LABORATORIO EXEMPLO\nDATA: 05/3/2026 Nº DO PEDIDO 000\nHEMOGRAMA COMPLETO'), r => r.data === '05/03/2026'],
+  ['Na foto, "5/03/2026" é a leitura que perdeu um número (era 15 ou 25): a data continua vazia, no canhoto, no Pix e no laudo',
+    () => ['cartao', 'transferencia', 'resultado-exame'].map(tipo => duas(tipo, 'VIA CLIENTE\n5/03/2026\nVALOR: 50,00').data), r => r.every(d => d === '')],
+  ['Pix: "11/03/2026" numa leitura e "1/03/2026" em duas: vale a data inteira (revisão da 0.9.24)',
+    () => ler('transferencia', 'COMPROVANTE DE PIX\n11/03/2026', 'COMPROVANTE DE PIX\n1/03/2026', 'COMPROVANTE DE PIX\n1/03/2026'), r => r.data === '11/03/2026'],
+  ['Receita: a data que uma leitura chama de nascimento não vira a data do papel na outra, em que o rótulo saiu ilegível (hoje falha)',
+    () => ler('receita-medica', 'RECEITUARIO\nN4SG. 10/05/1980 SEXO M\n12/03/2026', 'RECEITUARIO\nNASC.: 10/05/1980 SEXO M'), r => r.data === '12/03/2026'],
+  ['Receita: a data seguida da idade ("10/05/1980 45a 9m 2d") é a de nascimento (hoje falha)',
+    () => duas('receita-medica', 'RECEITUARIO\nPACIENTE EXEMPLO\n10/05/1980 45a 9m 2d'), r => r.data === ''],
+  ['Fato citado no texto ("contrato assinado em", "assembleia será realizada em", "cirurgia realizada em", "exame realizado em") não é a data do papel (revisão da 0.9.24)',
+    () => ['Conforme o contrato assinado em 10 de janeiro de 2020', 'A assembleia será realizada em 20 de abril de 2026', 'Paciente com cirurgia realizada em 3 de maio de 2019', 'Comparado ao exame realizado em 3 de maio de 2019', 'Conforme a\nata da assembleia realizada em 10 de janeiro de 2025']
+      .map(t => duas('livre', t + '\nCidade Exemplo, 5 de março de 2026').data), r => r.every(d => d === '05/03/2026')],
+  ['Coluna embaralhada: "DATA NASC.:" em cima da data da coleta numa das leituras não apaga a data (revisão da 0.9.24)',
+    () => ler('resultado-exame', 'COLETA 12/03/2026\nDATA NASC.:', 'DATA NASC.:\n12/03/2026', 'COLETA 12/03/2026'), r => r.data === '12/03/2026'],
+  ['Contrato com "10/03/2026 2 anos e 6 meses": o prazo não é idade (revisão da 0.9.24)',
+    () => duas('livre', 'VIGENCIA A PARTIR DE 10/03/2026 2 ANOS E 6 MESES'), r => r.data === '10/03/2026'],
+  ['Ata registrada em cartório: vale a data da assembleia, não a do protocolo, que se repete (hoje falha)',
+    () => duas('livre', 'PROTOCOLO Nº 1.000 DE 20/04/2026\nREGISTRADO EM 20/04/2026\n20/04/2026 R$ 10,00\nATA DA ASSEMBLEIA GERAL ORDINARIA DO CONDOMINIO EXEMPLO REALIZADA EM 10 DE MARÇO DE 2026'), r => r.data === '10/03/2026'],
+  ['Nota em folha com os nomes das colunas ilegíveis: produtos + frete - desconto fecha com o total da nota (hoje falha)',
+    () => ler('nfce', 'DANFE\nBASF DE CALC IGMS V4LOR\n0,00 0,00 0,00 0,00 100,00\nVAL0R D0 FRETF\n15,00 0,00 5,00 0,00 0,00 110,00', 'DANFE'), r => r.valor === 110],
+  ['A mesma nota com um número mal lido: a conta não fecha e o valor fica vazio',
+    () => ler('nfce', 'DANFE\nBASF DE CALC IGMS V4LOR\n0,00 0,00 0,00 0,00 100,00\nVAL0R D0 FRETF\n15,00 0,00 5,00 0,00 0,00 170,00', 'DANFE'), r => r.valor === null],
+  ['Duas leituras que fecham a conta com totais diferentes: o valor fica vazio',
+    () => ler('nfce', 'DANFE\n0,00 0,00 0,00 0,00 100,00\n0,00 0,00 0,00 0,00 0,00 100,00', 'DANFE\n0,00 0,00 0,00 0,00 160,00\n0,00 0,00 0,00 0,00 0,00 160,00'), r => r.valor === null],
+  ['O único número do papel não é o valor só por estar sozinho: alíquota, peso, preço por litro, multa e entrada ficam vazios (revisão da 0.9.24)',
+    () => [['nfce', 'NOTA FISCAL DE SERVICO\nALIQUOTA 5,00%'], ['nfce', 'CUPOM FISCAL\nARROZ 0,54 KG'], ['nfce', 'CUPOM FISCAL\nGASOLINA PRECO/L 5,99'], ['conta', 'CONTA\nMULTA 2,00%'], ['cartao', 'VIA CLIENTE\nENTRADA 50,00'], ['cartao', 'VIA CLIENTE\nEM 3 VEZES DE\n50,00']]
+      .map(([tipo, t]) => ler(tipo, t, t, t).valor), r => r.every(v => v === null)],
+  ['Cupom com o total lido de dois jeitos diferentes e a quantidade "1,00 UN": não vira 1,00 (revisão da 0.9.24)',
+    () => ler('nfce', 'CUPOM FISCAL\nARROZ 1,00 UN\nTOTAL R$ 35.00', 'CUPOM FISCAL\nARROZ 1,00 UN\nTOTAL R$ 86.00', 'CUPOM FISCAL\nARROZ 1,00 UN\nTOTAL'), r => r.valor === null],
+  ['Quadro da nota com o milhar sem ponto ou separado ("1234,56", "1 234,56"): não vira 234,56 (revisão da 0.9.24)',
+    () => ['1234,56', '1 234,56', "1'234,56"].map(v => ler('nfce', `DANFE\n0,00 0,00 0,00 0,00 ${v}\n0,00 0,00 0,00 0,00 0,00 ${v}`, 'DANFE\nVALOR TOTAL DA NOTA 1.234,56', 'DANFE\nVALOR TOTAL DA NOTA 1.234,56').valor), r => r.every(v => v === 1234.56)],
+  ['Quadro da nota com frete e desconto zerados: o total só vale se outra leitura também o viu',
+    () => [ler('nfce', 'DANFE\n0,00 0,00 0,00 0,00 100,00\n0,00 0,00 0,00 0,00 0,00 100,00', 'DANFE').valor, ler('nfce', 'DANFE\n0,00 0,00 0,00 0,00 100,00\n0,00 0,00 0,00 0,00 0,00 100,00', 'DANFE\nX 100,00').valor], r => r[0] === null && r[1] === 100],
+  ['Canhoto em que só a parcela foi lida ("3X 50,00"), igual em três leituras: não vira o valor da compra',
+    () => ler('cartao', 'VIA CLIENTE\nCREDITO 3X 50,00', 'VIA CLIENTE\nCREDIT0 3X 50,00', 'VIA CLIENTE\n3X 50,00'), r => r.valor === null && !r.opcoes.includes(50)],
+  ['Nota fiscal antiga com a chave de acesso lida certa e a data numa leitura só: o ano e o mês da data são os da chave (hoje falha: o ano vira o atual)',
+    () => ler('nfce', NOTA_COM_CHAVE('12/03/2019'), NOTA_COM_CHAVE('')), r => r.data === '12/03/2019'],
+  ['Nota com a chave de março e a data lida com o dia impossível ("45/03/2019"): a data fica vazia (revisão da 0.9.24)',
+    () => duas('nfce', NOTA_COM_CHAVE('45/03/2019')), r => r.data === ''],
+  ['A mesma nota com a data lida num mês que não é o da chave: a data fica vazia, não inventada (hoje falha)',
+    () => duas('nfce', NOTA_COM_CHAVE('12/08/2019')), r => r.data === '']
 ];
 
 let falhas = 0, certos = 0;

@@ -10,10 +10,11 @@ Leitura.registrarLeitor({
   // não contam (manual que fala da rede elétrica, carta que fala de débito e parcela): ver pontos(), em leitura/texto.js
   proprios: /VIA\W{0,3}(?:D[OA] )?(?:CLIENTE|ESTABELECIMENTO|LOJISTA)|COMPROVANTE DE VENDA|AUTORIZA[CÇ][AÃ]O\W{0,3}\d|(?:CR[EÉ]DITO|D[EÉ]BITO) [AÀ] VISTA|(?:\bVISA|\bELO|\bAMEX|HIPERCARD|MAESTRO) (?:CR[EÉ]DITO|D[EÉ]BITO|ELECTRON)|(?:CR[EÉ]DITO|D[EÉ]BITO) (?:VISA|ELO|AMEX)\b|MERCADO PAGO|PARCELADO (?:LOJA|EMISSOR|ADM)|\bMASTER|\bNSU\b|\bAUTH?[:=\s]|\bAID\b|GETNET|CIELO|\bSTONE\b|PAGSEGURO|PAGBANK|INFINITEPAY|SUMUP|SAFRAPAY|ARAN\w{0,2}INHA|\bVERO\b|\bAUTO\s?[:;]\s?[A-Z0-9]{6}\b|\bAUTO\s(?=[A-Z]*\d)[A-Z0-9]{6}\b|SENHA APROVADA|\bCARD\b|APPROVAL/,
   palavras: /VALOR|[TIF1]OTAL|CR[EÉ]DITO|D[EÉ]BITO|COMPRA|VENDA|APROVAD|PAGO|PAGAR|AMOUNT/,
+  // "CREDITO PARCELADO 1.250,00" é o valor da compra; com o número de parcelas no meio ("PARCELADO 3X50,00") não é
   // a linha dos tributos também pelo número da lei (12.741), "Incid" e "aprox": no papel amassado "Trib" vira "Trip"
   // (o "total da promoção" de um cupom de desconto não é uma compra; "des... no cartão" é o desconto do cartão
   // da loja com a palavra mal lida)
-  ignorar: /\d\s?X\s|PARCELA|POR PESSOA|PROMO[CÇ][AÃ]O|TRIB|12\.?741|\d41\s?\/\s?2012|LEI FED|INCID|APROX|DESCON|DES[CEO]\S{1,5}\s+(?:\S{1,2}\s+)?N[AO]\s+CART[AÃ]O|TROCO|SALDO|TAXA|JUROS|LIMITE|SUB-?\s?TOTAL|\bTIP\b|SUGGEST/,
+  ignorar: /\d\s?X\s|PARCELA(?!DO\s+(?:R\$\s?)?\d{1,3}(?:\.?\d{3})*,\d{2}(?!\d)(?!.*\d\s?(?:X|VEZES)))|POR PESSOA|PROMO[CÇ][AÃ]O|TRIB|12\.?741|\d41\s?\/\s?2012|LEI FED|INCID|APROX|DESCON|DES[CEO]\S{1,5}\s+(?:\S{1,2}\s+)?N[AO]\s+CART[AÃ]O|TROCO|SALDO|TAXA|JUROS|LIMITE|SUB-?\s?TOTAL|\bTIP\b|SUGGEST/,
   // Campos só da via do cartão
   campos(textUpper, fieldsMap) {
     // 5. Bandeira: MASTERCARD, VISA, ELO, AMEX, AMERICAN EXPRESS, HIPERCARD, DINERS
