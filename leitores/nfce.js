@@ -269,7 +269,7 @@
     total: (line, lines) => /VALOR TOTAL D[OA]S? SERVI[CÇ]OS?\b/.test(line) && !lines.some(l => /VALOR L[IÍ]QUIDO/.test(l)),
     // o total da nota em folha (DANFE): o rótulo fecha a linha dos nomes das colunas e o número fica na de baixo
     // ("VALONRTOTALDANOTA": a leitura cola e troca letras do rótulo)
-    embaixo: /V\w{3,6} ?TOTAL ?DA ?N[O0]\w{0,2}(?: ?\(? ?R\$ ?\)?)?[^A-Z0-9]*$/,
+    embaixo: /V(?:\w{3,6}|\.) ?TOTAL ?DA ?N[O0]\w{0,2}(?: ?\(? ?R\$ ?\)?)?[^A-Z0-9]*$/,
     // num cupom, "R$" sozinho não basta: o valor só vale numa linha de total, "a pagar" ou "pago" (a linha dos impostos também traz "R$")
     exigePalavra: true,
     exato, produtos: produtosDe
