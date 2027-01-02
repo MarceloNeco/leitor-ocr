@@ -455,7 +455,7 @@
     (codes || []).forEach(c => {
       fields.push(c.format === 'QR_CODE' ? { key: 'QR code', val: c.text } : { key: 'Código de barras', val: `${c.text} (${c.format.replace(/_/g, ' ')})` });
     });
-    if (def.palavras) {
+    if (def.palavras && !def.texto) {
       const chave = readings.map(r => parseChave(r.text)).find(Boolean) || (codes || []).map(c => parseChave(c.text)).find(Boolean);
       if (chave) {
         const set = (key, val) => { const f = fields.find(x => x.key === key); if (f) f.val = val; else fields.push({ key, val }); };
@@ -615,12 +615,12 @@
       let y = +yr;
       // a money paper older than five years is a misread year (thermal paper
       // does not last that long; "2020" and "2006" came out of "2026")
-      const minYear = def.vitais.includes('Valor') ? new Date().getFullYear() - 5 : 1900;
+      const minYear = def.vitais.includes('Valor') && !def.texto ? new Date().getFullYear() - 5 : 1900;
       if (d < 1 || d > 31 || mo < 1 || mo > 12) continue;
       // O papel de dinheiro de mais de cinco anos (de 1990 para cá): uma leitura sozinha pode ter errado o ano
       // ("2020" no lugar de "2026"), e a data dela continua sendo tratada como ano mal lido; confirmada em outra
       // leitura (antigas), vale como está escrita
-      const velha = def.vitais.includes('Valor') && y < minYear && y >= 1990;
+      const velha = y < minYear && y >= 1990;
       if (velha) velhas.add(`${dm[1]}/${dm[2]}/${y}`);
       if (velha && antigas && antigas.has(`${dm[1]}/${dm[2]}/${y}`)) { /* o ano é o que está escrito */ }
       else if (def.dataDaCompra) y = anoDaCompra(d, mo, y);
@@ -649,7 +649,9 @@
     // Fields only this type has (leitores/<tipo>.js)
     if (def.campos) def.campos(textUpper, fieldsMap);
 
-    if (def.palavras) {
+    // O recibo e o orçamento têm valor, mas continuam papel de texto (def.texto): o texto inteiro fica guardado e
+    // nenhuma loja é adivinhada (a primeira linha deles é "RECIBO" ou o nome do cliente)
+    if (def.palavras && !def.texto) {
       // 12. Estabelecimento: line after ESTABELECIMENTO, or first containing S.A./LTDA/COMERCIO/RESTAURANTE/POSTO/LOJA
       let estab = '';
       for (let i = 0; i < lines.length; i++) {
