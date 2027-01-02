@@ -154,6 +154,11 @@ const CASOS = [
     'Cláusula 2: as despesas de cartório correm por conta do comprador.\nCláusula 3: fica eleito o foro da comarca de Exemplo.', 2],
   ['Recibo de bloco preenchido à mão: "RECIBO", "Referente" e "Para maior clareza firmo o presente" (hoje falha: cai em texto livre)', 'recibo',
     'Nº R$\nRECIBO 350,00\nRecebi\nEndereço CPF 000 000 000 - 00\nReferente consulta\nPara maior clareza firmo o presente\n10 de maio 26\nEmitente\nCNPJ - CPF - RG ASSINATURA', 2],
+  // revisão independente da 0.9.23: as palavras comuns de pagamento ("data do pagamento", "valor pago") não fazem um boleto
+  ['Recibo de aluguel com vencimento, data do pagamento e valor pago continua recibo (hoje falha: vira boleto)', 'recibo',
+    'RECIBO DE ALUGUEL\nRecebi de Fulano de Tal\nreferente ao aluguel de março\nVencimento 10/03/2026\nData do pagamento 09/03/2026\nValor do aluguel R$ 1.000,00\nValor pago R$ 1.050,00', 2],
+  ['Demonstrativo de pagamento de salário não é boleto (hoje falha: vira boleto)', 'livre',
+    'DEMONSTRATIVO DE PAGAMENTO\nEmpresa Exemplo\nRecibo de salário\nAgência 0001 conta\nData do pagamento 05/03/2026\nValor pago R$ 2.000,00', 2],
   ['Nota fiscal em folha que diz "emitente" e "referente" nos dados adicionais continua nota fiscal', 'nfce',
     'DANFE Documento Auxiliar da Nota Fiscal Eletrônica\nIdentificação do emitente\nLoja Exemplo Ltda\nChave de acesso 0000 0000 0000 0000\nNatureza da operação venda\n' +
     'Dados dos produtos\nValor total da nota 150,00\nDados adicionais: referente ao pedido 123', 2],

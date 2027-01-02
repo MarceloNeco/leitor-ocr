@@ -63,6 +63,20 @@ const lerIguais = (tipo, texto) => {
   return { data: (r.fields.find(f => f.key === 'Data') || {}).val || '' };
 };
 
+// ---- textos inventados para os achados da revisão independente da 0.9.23
+// recibo curto, com o valor escrito do jeito que vier
+const RECIBO_DE = valor => 'RECIBO\nRecebi de Fulano de Tal a importância de ' + valor + '\nreferente a aulas de violão\nPor ser verdade firmo o presente';
+// orçamento em tabela: o cabeçalho das colunas e o que vem depois dos itens
+const ORC_TABELA = (cabecalho, fim) => 'ORÇAMENTO Nº 12\nCliente: Fulano de Tal\n' + cabecalho + '\nArmário de cozinha 1 8.000,00 8.000,00\nBancada 1 4.500,00 4.500,00\nValidade da proposta: 10 dias\n' + fim + '\nPrazo de entrega: 30 dias';
+// a compra de cinco dias atrás e outra data, por extenso, de dois dias atrás (promoção, sorteio)
+const PERTO = (() => {
+  const nomes = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const compra = new Date(Date.now() - 5 * 86400000), depois = new Date(Date.now() - 2 * 86400000);
+  return { compra: `${String(compra.getDate()).padStart(2, '0')}/${String(compra.getMonth() + 1).padStart(2, '0')}/${compra.getFullYear()}`, depoisExtenso: `${depois.getDate()} de ${nomes[depois.getMonth()]} de ${depois.getFullYear()}` };
+})();
+const PIX_COM = (antes, data) => 'Comprovante de Pix\n' + antes + '\nValor R$ 150,00\n' + data + ' às 14:22\nQuem recebeu\nFulano Exemplo';
+const TELA_JUROS = doc => 'pagamento realizado\n& 512,00\nvalor pago via boleto\n' + doc + '\njuros 32,00\nrealizado em\n09/03/2026';
+
 // um campo qualquer do papel (os casos do canhoto olham a autorização)
 const campoDe = (tipo, chave, ...textos) => {
   const r = L.texto.buildResult(textos.map((t, i) => leitura(t, i + 1)), tipo, [], 0, [], []);
@@ -308,7 +322,74 @@ const CASOS = [
   ['Extrato: um número de referência com ponto e vírgula, no meio da linha, não vira o valor do lançamento',
     () => extratoCom('04/03/2026 PAGAMENTO CONTA REF 1234.567,89 -100,00 1.050,00'), r => r === '04/03/2026 -100.00'],
   ['Extrato: uma referência em forma de ano/mês/dia na descrição não é uma segunda data, e o lançamento fica',
-    () => extratoCom('04/03/2026 TARIFA REF 2026/03/04 LOJA EXEMPLO -10,00 1.140,00'), r => r === '04/03/2026 -10.00']
+    () => extratoCom('04/03/2026 TARIFA REF 2026/03/04 LOJA EXEMPLO -10,00 1.140,00'), r => r === '04/03/2026 -10.00'],
+
+  // ---- Achados da revisão independente da 0.9.23 (cada um reproduzido antes do conserto)
+  // 1. valor sem centavos no recibo e no orçamento: a regra da "vírgula perdida" do cupom dividia por 100
+  ['Recibo com o valor sem centavos ("R$ 1500"): não vira 15,00; o campo fica vazio (hoje falha: mostra 15,00)',
+    () => duas('recibo', RECIBO_DE('R$ 1500')), r => r.valor === null && !r.opcoes.includes(15)],
+  ['Recibo com "R$ 350": não vira 3,50 (hoje falha)',
+    () => duas('recibo', RECIBO_DE('R$ 350')), r => r.valor === null && !r.opcoes.includes(3.5)],
+  ['Orçamento com "TOTAL: R$ 12500": não vira 125,00 (hoje falha)',
+    () => duas('orcamento', ORC_TABELA('Descrição Qtd Preço', 'TOTAL: R$ 12500')), r => r.valor === null && !r.opcoes.includes(125)],
+  ['Recibo com os centavos escritos continua com o valor',
+    () => duas('recibo', RECIBO_DE('R$ 1.500,00')), r => r.valor === 1500],
+  // 2. orçamento: um número que não é o total
+  ['Orçamento em tabela com a coluna "Valor total" e o total escrito como "Valor final": o preço do primeiro item não é o total (hoje falha: mostra 8.000,00)',
+    () => duas('orcamento', ORC_TABELA('Descrição Qtd Valor unit. Valor total', 'Valor final: R$ 12.500,00')), r => r.valor === null],
+  ['Orçamento em tabela com a coluna "Valor total" e sem linha de total: campo vazio (hoje falha: mostra 8.000,00)',
+    () => duas('orcamento', ORC_TABELA('Descrição Qtd Valor unit. Valor total', 'Forma: a combinar')), r => r.valor === null],
+  ['Orçamento em tabela com a coluna "Valor total" e "TOTAL GERAL" no fim: sai o total geral (hoje falha: fica em dúvida com o primeiro item)',
+    () => duas('orcamento', ORC_TABELA('Descrição Qtd Valor unit. Valor total', 'TOTAL GERAL: 12.500,00')), r => r.valor === 12500],
+  ['Orçamento com "total de materiais", mão de obra e "valor final": o total parcial não é o total (hoje falha: mostra 5.000,00)',
+    () => duas('orcamento', ORC_TABELA('Descrição Qtd Preço', 'Total de materiais: R$ 5.000,00\nMão de obra: R$ 3.000,00\nValor final: R$ 8.000,00').replace(/\n(?:Armário|Bancada)[^\n]*/g, '')), r => r.valor === null && r.opcoes.includes(8000)],
+  ['Orçamento com total parcial e total geral acima de 100 mil: o parcial não sobra sozinho (hoje falha: mostra 80.000,00)',
+    () => duas('orcamento', ORC_TABELA('Descrição Qtd Preço', 'Total de materiais: R$ 80.000,00\nTOTAL GERAL: R$ 130.000,00').replace(/\n(?:Armário|Bancada)[^\n]*/g, '')), r => r.valor === null && r.opcoes.includes(130000)],
+  ['Orçamento com "total de horas" e o valor em outra linha: as horas não são o total (hoje falha: mostra 40,00)',
+    () => duas('orcamento', ORC_TABELA('Descrição Qtd Preço', 'Total de horas: 40,00\nValor: R$ 4.000,00').replace(/\n(?:Armário|Bancada)[^\n]*/g, '')), r => r.valor === null],
+  ['Recibo que cita uma parcela e o total acima de 100 mil: dois valores, campo vazio com os dois como opção (hoje falha: o total some e sobra a parcela)',
+    () => duas('recibo', 'RECIBO\nRecebi de Fulano de Tal a importância de R$ 50.000,00\nreferente à primeira parcela do veículo, de um total de R$ 150.000,00\nPor ser verdade firmo o presente'),
+    r => r.valor === null && r.opcoes.includes(50000) && r.opcoes.includes(150000)],
+  // 3. o valor sozinho na linha (tela do app do banco) com outro número sozinho
+  ['Tela de boleto pago com juros: o valor do documento, lido com "R$" numa leitura e sozinho na outra, não é confirmado quando há outro valor sozinho na linha (hoje falha: mostra o do documento)',
+    () => ler('boleto', TELA_JUROS('valor do documento R$ 480,00'), TELA_JUROS('valor do documento\n& 480,00')), r => r.valor === null],
+  ['Tela do app do banco em três leituras, uma delas com o milhar na frente: o valor sem o milhar não é confirmado (hoje falha)',
+    () => ler('boleto', TELA_BANCO('R$ 250,00'), TELA_BANCO('250,00'), TELA_BANCO('1.250,00')), r => r.valor === null],
+  // 4. a data por extenso de uma promoção ou sorteio
+  ['Cupom com "promoção válida até" uma data por extenso: a data é a da compra (hoje falha: fica a da promoção)',
+    () => duas('nfce', CUPOM_DE(PERTO.compra) + '\nPromoção válida até ' + PERTO.depoisExtenso), r => r.data === PERTO.compra],
+  ['Canhoto com "sorteio dia" e uma data por extenso: a data é a da compra (hoje falha)',
+    () => duas('cartao', 'VIA CLIENTE\nVALOR: 35,00\nNSU 000000\n' + PERTO.compra + ' 12:30\nSorteio dia ' + PERTO.depoisExtenso), r => r.data === PERTO.compra],
+  ['Aviso com "válida até" uma data por extenso e mais nenhuma data: não é a data do papel (hoje falha)',
+    () => duas('livre', 'AVISO AOS CLIENTES\nPromoção válida até 31 de dezembro de 2026 em todas as lojas.'), r => r.data === ''],
+  // 5. uma data antiga qualquer não ganha da data de agora
+  ['Pix de agora que diz "cliente desde" uma data antiga: a data é a do Pix (hoje falha: fica a antiga)',
+    () => duas('transferencia', PIX_COM('Cliente desde 10/05/2010', VELHA.recente)), r => r.data === VELHA.recente],
+  ['Canhoto de agora com "estabelecimento desde" uma data antiga: a data é a da compra (hoje falha)',
+    () => duas('cartao', 'VIA CLIENTE\nEstabelecimento desde 10/05/2010\nVALOR: 35,00\nNSU 000000\n' + VELHA.recente + ' 12:30'), r => r.data === VELHA.recente],
+  ['Pix com o ano antigo em duas leituras e o ano de agora em outra: vale o de agora (o ano antigo pode ser erro de leitura; hoje falha)',
+    () => ler('transferencia', PIX_DE(VELHA.certa), PIX_DE(VELHA.certa) + '\nObrigado', PIX_DE(VELHA.recente) + '\nVolte sempre'), r => r.data === VELHA.recente],
+  ['Pix antigo que diz "cliente desde" uma data mais antiga ainda: a data é a do Pix (hoje falha)',
+    () => duas('transferencia', PIX_COM('Cliente desde 10/05/2010', VELHA.certa)), r => r.data === VELHA.certa],
+  // 6. "data de vencimento" em cima da data não é a data do pagamento
+  ['Tela de boleto pago com "realizado em" e, depois, "data de vencimento": a data é a do pagamento (hoje falha: fica o vencimento)',
+    () => duas('boleto', 'pagamento realizado\nR$ 480,00\nvalor pago via boleto\npara\nCondomínio Exemplo\nrealizado em\n09/03/2026 às 17:02\ndata de vencimento\n15/03/2026\nver comprovante'), r => r.data === '09/03/2026'],
+  // 7. datas por extenso que não são a do papel
+  ['Contrato que cita uma lei com a data quebrada em duas linhas: vale a data do fecho (hoje falha: fica a da lei)',
+    () => duas('livre', 'CONTRATO\nnos termos da Lei nº 0.000,\nde 11 de setembro de 1990, as partes combinam o que segue.\nCidade Exemplo, 10 de março de 2026\nFulano de Tal'), r => r.data === '10/03/2026'],
+  ['O mesmo contrato sem o fecho: a data da lei não é a do papel (hoje falha)',
+    () => duas('livre', 'CONTRATO\nnos termos da Lei nº 0.000,\nde 11 de setembro de 1990, as partes combinam o que segue.\nFulano de Tal'), r => r.data === ''],
+  ['Declaração que diz "nasceu em" uma data por extenso: não é a data do papel (hoje falha)',
+    () => duas('livre', 'DECLARAÇÃO\nFulano de Tal nasceu em 12 de maio de 1980 e declara o que segue.'), r => r.data === ''],
+  ['Papel que diz "fundada em" uma data por extenso e traz a data de emissão em números: vale a de emissão (hoje falha)',
+    () => duas('livre', 'DECLARAÇÃO\nFundada em 5 de maio de 1950, a entidade declara o que segue.\nEmitido 10/03/2026'), r => r.data === '10/03/2026'],
+  ['Fecho com "em" depois da cidade ("Cidade Exemplo, em 10 de março de 2026") continua lido',
+    () => duas('livre', 'DECLARAÇÃO\nDeclaro o que segue.\nCidade Exemplo, em 10 de março de 2026\nFulano de Tal'), r => r.data === '10/03/2026'],
+  // 9. "usar a IA sozinho": o recibo e o orçamento trazem nome, CPF e assinatura, e só vão para a IA quando a pessoa pede
+  ['Com "usar a IA sozinho", o recibo e o orçamento sem valor não vão sozinhos para a IA; o canhoto sem valor continua indo e a OS de oficina nunca vai (hoje falha)',
+    () => { const t = 'RECIBO\nRecebi de Fulano de Tal\nReferente a consulta';
+      return L.ia.vaiSozinho ? ['recibo', 'orcamento', 'cartao', 'os_oficina'].map(tipo => L.ia.vaiSozinho(tipo, L.texto.buildResult([leitura(t, 1), leitura(t, 2)], tipo, [], 0, [], []))) : 'sem a função'; },
+    r => JSON.stringify(r) === '[false,false,true,false]']
 ];
 
 let falhas = 0, certos = 0;
