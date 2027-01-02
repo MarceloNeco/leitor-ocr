@@ -38,12 +38,31 @@
         return { valor: v.total / 100, campos: {}, status: 'Valor conferido pela soma da nota' };
       }
     }
+    const quadro = quadroDaNota(readings);
+    if (quadro) return { valor: quadro / 100, campos: {}, status: 'Valor conferido pela soma da nota' };
     const p = produtosDe(readings);
     if (p && p.conferido) return { valor: p.aPagar / 100, campos: {}, status: 'Valor conferido pela soma dos produtos' };
     const soma = somaDoCupom(readings);
     if (soma) return { valor: soma / 100, campos: {}, status: 'Valor conferido pela soma da nota' };
     const c = aPagarDe(readings);
     return c ? { valor: c / 100, campos: {}, status: 'Valor a pagar confirmado em 2 leituras' } : null;
+  }
+
+  // Na foto, os nomes das colunas do quadro de impostos saem ilegíveis, mas os números saem, e a ordem do quadro é
+  // fixa: uma linha termina no total dos produtos, e a de baixo traz frete, seguro, desconto, outras despesas, IPI e
+  // o total da nota. Só vale quando a conta fecha, e com o mesmo total em todas as leituras em que fecha
+  function quadroDaNota(readings) {
+    const totais = new Set();
+    for (const r of readings) {
+      const linhas = String(r.text || '').split('\n').map(l => (l.match(/\d{1,3}(?:\.\d{3})*,\d{2}(?!\d)/g) || []).map(centavos)).filter(v => v.length);
+      linhas.forEach((v, i) => {
+        const acima = linhas[i - 1];
+        if (v.length !== 6 || !v[5] || !acima || acima.length < 4) return;
+        const produtos = acima[acima.length - 1];
+        if (produtos && produtos + v[0] + v[1] - v[2] + v[3] + v[4] === v[5]) totais.add(v[5]);
+      });
+    }
+    return totais.size === 1 ? [...totais][0] : null;
   }
 
   // A conta do próprio cupom: "Valor dos Produtos" mais o acréscimo (despesas
