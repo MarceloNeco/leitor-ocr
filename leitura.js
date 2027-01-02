@@ -184,18 +184,23 @@
     // texto de todas as páginas juntas (a página das compras de uma fatura,
     // sozinha, parece um extrato; a de simulação, um comprovante com valor).
     // A página com um boleto (valor conferido pelo código) continua boleto.
+    // O PDF de um laudo de exame também é um documento só, mas só a página que sozinha não é nada (a do cabeçalho
+    // com as figuras, a das assinaturas) fica com o tipo do laudo: a nota ou a receita que vierem no mesmo arquivo
+    // continuam a ser o que são.
+    const LAUDOS = ['exame-imagem', 'resultado-exame'];
     if (o.tipo === 'auto') [...new Set(papeis.filter(p => p.fonte.formato === 'pdf').map(p => p.fonte.arquivo))].forEach(nome => {
       const paginas = papeis.filter(p => p.fonte.formato === 'pdf' && p.fonte.arquivo === nome);
       const tipo = paginas.length > 1 && L.texto.detectDocType(paginas.flatMap(p => p.readings));
-      if (!tipo || L.tipo(tipo).leitor !== 'extrato') return;
-      paginas.forEach(p => { const t = L.tipo(p.tipo); if (!(t.exato && t.exato(p.readings, p.codes))) p.tipo = tipo; });
+      const laudo = LAUDOS.includes(tipo);
+      if (!tipo || !(laudo || L.tipo(tipo).leitor === 'extrato')) return;
+      paginas.forEach(p => { const t = L.tipo(p.tipo); if (laudo ? p.tipo === 'livre' : !(t.exato && t.exato(p.readings, p.codes))) p.tipo = tipo; });
     });
     // As páginas com texto de um PDF de fatura ou extrato viram um papel só:
-    // o total fica numa página e as compras em outras
+    // o total fica numa página e as compras em outras. As de um laudo de exame também
     const juntos = [];
     papeis.forEach(p => {
       const a = juntos[juntos.length - 1];
-      const junta = q => q && q.fonte.formato === 'pdf' && q.fonte.texto && L.tipo(q.tipo).leitor === 'extrato';
+      const junta = q => q && q.fonte.formato === 'pdf' && q.fonte.texto && (L.tipo(q.tipo).leitor === 'extrato' || LAUDOS.includes(q.tipo));
       if (junta(a) && junta(p) && a.fonte.arquivo === p.fonte.arquivo && a.tipo === p.tipo) {
         const inicio = a.fonte.texto.split('\n').length;
         const fonte = Object.assign({}, a.fonte, {

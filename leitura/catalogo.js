@@ -181,8 +181,13 @@
     // a caixa, a bula e o rótulo da farmácia de manipulação (a receita do médico tem os próprios sinais)
     remedio: /\bBULA\b|INDICA[CÇ][OÕ]ES|CONTRAINDICA|SOLU[CÇ][AÃ]O ORAL|SUSPENS[AÃ]O ORAL|USO (?:ADULTO|PEDI[AÁ]TRICO)|PEDI[AÁ]TRICO|\bMG\/ML\b|CADA (?:ML|COMPRIMIDO|C[AÁ]PSULA|G) CONT[EÉ]M|FARM\.? RESP|FARMAC[EÊ]UTIC|\bCRF\b|DROGARIA|FARM[AÁ]CIA|MANIPULA|REG(?:ISTRO)?\.? M\.?S\.?|VENDA SOB PRESCRI|MEDICAMENTO|ANALG[EÉ]SICO|ANTIT[EÉ]RMICO|SERINGA|\bFRASCO\b|\bCAP\b|\bPROD\.?:|\bVAL\.?:|\bREQ\.?:/g,
     'pedido-exame': /SOLICITO|SOLICITA[CÇ][AÃ]O DE EXAME|PEDIDO DE EXAME|HEMOGRAMA|GLICEMIA|COLESTEROL|TRIGLICER|CREATININA|\bTSH\b|\bT4 LIVRE|URINA|ULTRASS(?:OM|ONOGRAFIA)|TOMOGRAFIA|RESSON[AÂ]NCIA|ELETROCARDIOGRAMA|ECOCARDIOGRAMA|INDICA[CÇ][AÃ]O CL[IÍ]NICA|FERRITINA|VITAMINA|\bTGO\b|\bTGP\b|ENDOSCOPIA/g,
-    'resultado-exame': /VALORES? DE REFER[EÊ]NCIA|\bRESULTADO|M[EÉ]TODO:|MATERIAL:|LIBERADO|COLETAD|\bMG\/DL\b|\bG\/DL\b|\bU\/L\b|\/MM[3³]|\bNG\/ML\b|ASSINATURA ELETR|LABORAT[OÓ]RIO/g,
-    'exame-imagem': /ULTRASSONOGRAFIA|RADIOGRAFIA|MAMOGRAFIA|DENSITOMETRIA|IMPRESS[AÃ]O DIAGN|ACHADOS|CONCLUS[AÃ]O:|T[EÉ]CNICA:|EXAME REALIZADO/g,
+    'resultado-exame': /VALORES? DE REFER[EÊ]NCIA|\bRESULTADO|M[EÉ]TODO:|MATERIAL:|LIBERADO|COLETAD|\bMG\/DL\b|\bG\/DL\b|\bU\/L\b|\/MM[3³]|\bNG\/ML\b|ASSINATURA ELETR|LABORAT[OÓ]RIO|ANATOMOPATOL[OÓ]GIC[OA]|MACROSCOPIA|MICROSCOPIA|BI[OÓ]PSIA/g,
+    // O laudo de exame de imagem (e o de procedimento: endoscopia, colonoscopia) é reconhecido pelas palavras de laudo:
+    // as seções e o que foi visto. O nome do exame não conta aqui: é a marca própria (PROPRIOS), e sozinho não faz
+    // um laudo (o pedido, o agendamento e o relatório do médico também o trazem). O nome de uma seção vale com
+    // dois-pontos ou sozinho na linha (no fim de uma linha do texto corrido, não). "Data da impressão" é só a data
+    // em que o papel foi impresso
+    'exame-imagem': /\bLAUDO\b|IMPRESS[AÃ]O DIAGN|(?<!D[AE] )IMPRESS[AÃ]O:|(?:AN[AÁ]LISE|CONCLUS[AÃ]O|OPINI[AÃ]O|COMENT[AÁ]RIOS?|T[EÉ]CNICA):|^[ \t]*(?:AN[AÁ]LISE|CONCLUS[AÃ]O|OPINI[AÃ]O|IMPRESS[AÃ]O|COMENT[AÁ]RIOS?|T[EÉ]CNICA)[ \t]*$|ACHADOS|EXAME REALIZADO|DATA DO EXAME|TRANSDUTOR|MEIO DE CONTRASTE|SEQU[EÊ]NCIAS|ECOTEXTURA|MUCOSA|DIMENS[OÕ]ES (?:NORMAIS|PRESERVADAS|HABITUAIS)|CONTORNOS|MEDINDO|ASPECTO (?:NORMAL|HABITUAL|ANAT[OÔ]MICO|PRESERVADO)|PRESERVAD[OA]S?|SEM ALTERA[CÇ][OÕ]ES|AUS[EÊ]NCIA DE/gm,
     bioimpedancia: /INBODY|BIOIMPED[AÂ]NCIA|COMPOSI[CÇ][AÃ]O CORPORAL|MASSA (?:MUSCULAR|MAGRA|DE GORDURA)|GORDURA (?:CORPORAL|VISCERAL)|[AÁ]GUA CORPORAL|TAXA METAB|\bIMC\b|PERCENTUAL DE GORDURA|MASSA ESQUEL/g,
     vacina: /VACINA|IMUNIZA|\bDOSE\b|REFOR[CÇ]O|CADERNETA|\bBCG\b|HEPATITE|TR[IÍ]PLICE|INFLUENZA|FEBRE AMARELA/g,
     atestado: /\bATESTO\b|ATESTADO|AFASTAMENTO|REPOUSO|COMPARECEU|ESTEVE SOB|PARA FINS DE/g,
@@ -236,7 +241,11 @@
     seguro: /PR[EÊ]MIO (?:L[IÍ]QUIDO|TOTAL)|PRE[CÇ]O TOTAL DO SEGURO|COBERTURAS?\b|VIG[EÊ]NCIA|CORRETOR|IMPORT[AÂ]NCIA SEGURADA|\bSUSEP\b/,
     // site e e-mail estão em qualquer papel timbrado; print de tela é o que traz os botões da tela
     print: /SOLVERONE|BUSCAR|PESQUISAR|COMPARTILHAR|PATROCINADO|SAIBA MAIS|TOQUE (?:NA|NO|EM)/,
-    'receita-medica': /USO (?:ORAL|CONT[IÍ]NUO|T[OÓ]PICO|INTERNO|EXTERNO)|POSOLOGIA|\bTOMAR\b|COMPRIMIDOS?|C[AÁ]PSULAS?|\bGOTAS\b|AO DIA|EM \d+ HORAS|A CADA \d+ ?H|MANIPULA|\d\s?(?:MG|MCG|ML)(?![\/A-Z])/
+    // "manipular", "manipulado" e "farmácia de manipulação" são de receita; "manipulação" sozinha também está no laudo
+    // de um exame (a manipulação de uma cirurgia)
+    'receita-medica': /USO (?:ORAL|CONT[IÍ]NUO|T[OÓ]PICO|INTERNO|EXTERNO)|POSOLOGIA|\bTOMAR\b|COMPRIMIDOS?|C[AÁ]PSULAS?|\bGOTAS\b|AO DIA|EM \d+ HORAS|A CADA \d+ ?H|MANIPULA(?:R|D[OA]S?)\b|FARM[AÁ]CIA DE MANIPULA|\d\s?(?:MG|MCG|ML)(?![\/A-Z])/,
+    // o nome do exame: sem ele, "laudo", "análise" e "conclusão" são de qualquer laudo (de laboratório, de vistoria)
+    'exame-imagem': /ULTRASS(?:OM|ONOGRAFIA)|DOPPLER|ECOCARDIOGRAMA|RESSON[AÂ]NCIA|TOMOGRAFIA|RADIOGRAFIA|\bRAIOS?[- ]X\b|MAMOGRAFIA|DENSITOMETRIA|CINTILOGRAFIA|ENDOSCOPIA|COLONOSCOPIA/
   };
 
   // A sigla que basta: num papel com bastante texto uma palavra só, repetida, não decide o tipo (detectDocType),
