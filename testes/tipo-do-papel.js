@@ -131,6 +131,29 @@ const CASOS = [
   ['Página de extrato sem o título continua extrato', 'extrato',
     'AGÊNCIA 0001 CONTA CORRENTE 12345-6\n02/03 PIX RECEBIDO 200,00\n03/03 PIX ENVIADO 35,00\n05/03 TRANSFERÊNCIA 500,00\nESTORNO 12,00\nSALDO 677,00', 3],
 
+  // ---- Treino de 02/01/2027 (todos os arquivos do dono contra a leitura da IA): o comprovante tirado do app do
+  // banco, de antes do Pix, caía em texto livre ou em extrato, e o valor ficava vazio
+  ['Tela do app do banco com um boleto pago ("pagamento realizado", "valor pago via boleto"), sem Pix (hoje falha: cai em texto livre)', 'boleto',
+    'pagamento realizado\nR$ 480,00\nvalor pago via boleto\npara\nCondomínio Exemplo\ncpf / cnpj: 00000000000000\nde\nFulano de Tal\n' +
+    '000 Banco Exemplo S/A - 0001 | 12345 - 6\nmensagem\nCondomínio de março\nrealizado em\n09/03/2026 às 17:02:12\nvia\nApp Exemplo\nver comprovante\ncompartilhar', 2],
+  ['Comprovante de pagamento de título, que diz como vai aparecer "no extrato" (hoje falha: cai em extrato)', 'boleto',
+    'Comprovante de pagamento\nBanco Exemplo - Comprovante de Pagamento\nTítulos Outros Bancos\nIdentificação no extrato: INT PAG TIT BANCO 000\n' +
+    'Dados da conta debitada:\nNome: FULANO DE TAL\nAgência: 0001 Conta: 12345 - 6\nDados do pagamento:\nCódigo de barras: 00000.00000 0 000.000000 0 00.000000 0 0 0000000\n' +
+    'Dados do Beneficiário\nNome: FINANCEIRA EXEMPLO S A\nDados do Pagador\nNome: FULANO DE TAL\nData de vencimento: 10/03/2026\nData do pagamento: 10/03/2026\n' +
+    'Valor do documento: R$ 480,00\nDesconto: R$ 0,00\nJuros/Mora: R$ 0,00\nMulta: R$ 0,00\nValor a pagar: R$ 480,00\nAutenticação:\n0A1B2C3D4E5F', 2],
+  ['Comprovante de transferência entre contas, sem a palavra Pix, que diz como vai aparecer "no extrato" (hoje falha: cai em extrato)', 'transferencia',
+    'resumo da transferência\nnome CPF/CNPJ\nBeltrano Exemplo 000.000.000-00\nbanco/instituição tipo de conta agência conta\nBanco Exemplo S/a corrente 0001 12345-6\n' +
+    'valor transferido\nR$ 150,00\nidentificação no extrato\nobra\ntransferência efetuada em:\n10/03/2026 às 19:48:58h via Internet\nautenticação\n0A1B2C3D4E5F\nControle (CTRL)\n000000000000000', 2],
+  ['Comprovante de Pix que também diz "comprovante de pagamento" e "valor pago" continua transferência', 'transferencia',
+    'Comprovante de pagamento\nPix enviado\nValor pago R$ 150,00\nData do pagamento 10/03/2026\nQuem recebeu\nPadaria Exemplo Ltda\nChave Pix 00.000.000/0001-00\n' +
+    'Instituição Banco Exemplo\nQuem pagou\nFulano de Tal\nID da transação E000000002026', 2],
+  ['Boleto impresso que oferece "pague com Pix" continua boleto', 'boleto',
+    'BANCO EXEMPLO 000-0\nRecibo do Pagador\nBeneficiário Condomínio Exemplo\nNosso número 000000\nVencimento 10/03/2026\nValor do documento 480,00\n' +
+    'Pagável em qualquer banco até o vencimento\nSacado Fulano de Tal\nPague com Pix\nFicha de compensação\nAutenticação mecânica', 2],
+  ['Extrato que traz uma transferência com "comprovante" no histórico continua extrato', 'extrato',
+    'EXTRATO DE CONTA CORRENTE\nAgência 0001 Conta corrente 12345-6\nSaldo anterior 1.000,00\nLançamentos\n02/03 Pix recebido Fulano 200,00\n' +
+    '03/03 Pagamento efetuado boleto -480,00\n05/03 Transferência recebida 500,00\nSaldo do dia 1.220,00\nSaldo disponível 1.220,00', 2],
+
   // ---- Guardas: os papéis de dinheiro continuam no leitor de dinheiro
   ['Canhoto de cartão continua canhoto', 'cartao',
     'REDE\nVIA CLIENTE\nCRÉDITO À VISTA\nVISA\nVALOR: 35,00\nNSU 000000 AUT 000000\n10/03/2026 12:30', 3],
