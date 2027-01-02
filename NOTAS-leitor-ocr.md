@@ -1069,7 +1069,7 @@ Medido como na 0.9.23: as leituras guardadas dos 207 arquivos do dono (250 papé
 
 Onze papéis melhoraram e nenhum piorou. Nos 50 comprovantes de 2026 medidos antes (fora desse conjunto), nada mudou.
 
-Testes: `campos-do-papel.js` 154 de 154, `tipo-do-papel.js` 122 de 122, `offline.js` ainda rodando (resultado entra antes de publicar). Uma revisão independente, com os testes verdes e antes de publicar, reproduziu nove achados (dois críticos: valor errado mostrado como certo); cada um virou teste vermelho e foi consertado, e os 37 casos que o revisor inventou dão hoje o mesmo resultado da versão publicada.
+Testes: `campos-do-papel.js` 154 de 154, `tipo-do-papel.js` 122 de 122, `offline.js` 171 de 171. Uma revisão independente, com os testes verdes e antes de publicar, reproduziu nove achados (dois críticos: valor errado mostrado como certo); cada um virou teste vermelho e foi consertado, e os 37 casos que o revisor inventou dão hoje o mesmo resultado da versão publicada.
 
 ## Pendências conhecidas (ninguém pediu ainda)
 
