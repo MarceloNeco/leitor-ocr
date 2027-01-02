@@ -596,6 +596,20 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
     '10/12 PORTO SEGURO CONSORCIO 800,00', '10/12 PORTO SEGURO CONSORCIO 900,00', '10/12 PORTO SEGURO CONSORCIO 1.000,00', '12/12 PORTO SEGURO AUTO 250,00',
     '15/12 PAGAMENTO -5.100,00', 'Lançamentos no cartão (final *123) 5.240,00', 'Detalhamento geral conforme resolução Banco Central nº 365/2023',
     'Pagamento mínimo R$ 1.000,00 Encargos cobrados nesta fatura:', 'Confira nossos', 'Canais de Comunicação', 'www.portoseguro.com.br > Links Rápidos > Chat Online']));
+  // laudos de exame de mentira, em PDF com texto (25): o de imagem em três páginas (o texto do laudo e duas páginas só
+  // com o cabeçalho, as das figuras), o de laboratório em duas, e um laudo com a nota da clínica no mesmo arquivo
+  const quebra = '<div style="page-break-after:always"></div>';
+  const cabLaudo = ['CLINICA EXEMPLO DE IMAGEM', 'Paciente: BELTRANO EXEMPLO', 'Data do exame: 10/03/2026', 'Data da impressao: 11/03/2026'];
+  const textoLaudo = [...cabLaudo, 'ULTRASSONOGRAFIA DO ABDOME TOTAL', 'Analise:', 'Figado de dimensoes normais, contornos regulares e ecotextura homogenea.',
+    'Rins de dimensoes preservadas. Ausencia de liquido livre.', 'Impressao:', 'Exame dentro dos limites da normalidade.', 'Dr. Sicrano Exemplo CRM 00000'];
+  const laudoPdf = await folha('laudo.pdf', linhas(textoLaudo) + quebra + linhas([...cabLaudo, 'Imagens do exame', 'Pagina 2 de 3'])
+    + quebra + linhas([...cabLaudo, 'Imagens do exame', 'Pagina 3 de 3']));
+  const examePdf = await folha('exame.pdf', linhas(['LABORATORIO EXEMPLO', 'Paciente: BELTRANO EXEMPLO', 'HEMOGRAMA', 'Material: sangue', 'Metodo: automatizado',
+    'Hemoglobina 14,0 g/dL Valores de referencia: 13,0 a 17,0 g/dL', 'Glicemia 90 mg/dL Valores de referencia: 70 a 99 mg/dL', 'Coletado em 09/03/2026'])
+    + quebra + linhas(['LABORATORIO EXEMPLO', 'Paciente: BELTRANO EXEMPLO', 'Observacoes gerais sobre os exames deste arquivo.', 'Pagina 2 de 2']));
+  const laudoNotaPdf = await folha('laudo-nota.pdf', linhas(textoLaudo) + quebra + linhas(['PREFEITURA DO MUNICIPIO DE EXEMPLO', 'NOTA FISCAL DE SERVICOS ELETRONICA - NFS-e',
+    'PRESTADOR DE SERVICOS', 'Clinica Exemplo de Imagem Ltda', 'TOMADOR DE SERVICOS', 'Beltrano Exemplo', 'DISCRIMINACAO DOS SERVICOS', 'Ultrassonografia de abdome total',
+    'VALOR TOTAL DO SERVICO R$ 300,00']));
   await gen.close();
 
   const txt = file('recibo.txt', 'LOJA EXEMPLO LTDA\nCNPJ 12.345.678/0001-90\nVIA CLIENTE\nCREDITO A VISTA\nMASTERCARD ************4321\nDATA 09/10/2026 14:22\nVALOR TOTAL R$ 42,50\n');
@@ -2115,6 +2129,32 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
   });
   check(Math.max(...ladoRecorte.grande) === 4096 && Math.abs(ladoRecorte.grande[0] / ladoRecorte.grande[1] - 5 / 7) < 0.01 && ladoRecorte.pequeno.join() === '2000,3000',
     `recorte de um papel: de uma imagem de 5000 x 7000 sai com ${ladoRecorte.grande.join(' x ')} (no máximo 4096 de lado, mesma proporção); o de 2000 x 3000 sai inteiro (${ladoRecorte.pequeno.join(' x ')})`);
+  await page.close();
+
+  // 25. Laudo de exame em PDF com texto: o tipo é descoberto pelo texto do arquivo (sem foto, sem o leitor de fotos e
+  // sem IA); o laudo de várias páginas é um papel só (a página só com o cabeçalho é do laudo); a página de outro papel
+  // no mesmo arquivo (a nota da clínica) continua a ser o que é, com o seu valor
+  const infoLaudo = pg => pg.evaluate(() => ({ tipos: papers.map(p => p.tipo), rotulo: document.getElementById('docTypeLabel').textContent,
+    paginas: papers.map(p => (p.fonte.paginas || []).length), texto: papers.map(p => p.readings.map(r => r.text).join('\n')).join('\n'),
+    pesados: performance.getEntriesByType('resource').map(e => e.name).filter(n => /tesseract|traineddata/.test(n)).length }));
+  page = await open();
+  await send(page, [laudoPdf], 'auto');
+  const iLaudo = await infoLaudo(page);
+  check(iLaudo.tipos.join() === 'exame-imagem' && /Exame de imagem/.test(iLaudo.rotulo) && iLaudo.paginas[0] === 3 && /Pagina 3 de 3/.test(iLaudo.texto) && iLaudo.pesados === 0,
+    `laudo de ultrassom em PDF de 3 páginas: um papel só (${iLaudo.tipos.length}), reconhecido como exame de imagem (${iLaudo.tipos.join()}; "${iLaudo.rotulo}"), com as ${iLaudo.paginas[0]} páginas `
+    + `(texto até a última: ${/Pagina 3 de 3/.test(iLaudo.texto)}), sem carregar o leitor de fotos (${iLaudo.pesados} arquivos do Tesseract)`);
+  await page.close();
+  page = await open();
+  await send(page, [examePdf], 'auto');
+  const iExame = await infoLaudo(page);
+  check(iExame.tipos.join() === 'resultado-exame' && iExame.paginas[0] === 2 && /Pagina 2 de 2/.test(iExame.texto),
+    `exame de laboratório em PDF de 2 páginas: um papel só (${iExame.tipos.length}), resultado de exame (${iExame.tipos.join()}), com as ${iExame.paginas[0]} páginas`);
+  await page.close();
+  page = await open();
+  const ln = await send(page, [laudoNotaPdf], 'auto');
+  const iNota = await infoLaudo(page);
+  check(iNota.tipos.join() === 'exame-imagem,nfce' && ln.values[1] === 'R$ 300,00',
+    `laudo e nota da clínica no mesmo PDF: dois papéis, cada um com o seu tipo (${iNota.tipos.join()}); o valor da nota continua lido (${ln.values[1]})`);
   await page.close();
 
   check(external.size === 0, 'nenhum pedido para fora do app' + (external.size ? ': ' + [...external].join(', ') : ''));

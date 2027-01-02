@@ -3,7 +3,8 @@
 //   node testes/tipo-do-papel.js
 //
 // Todos os textos são inventados. Enquanto a melhoria não for feita, os casos marcados "hoje falha" ficam vermelhos:
-// o teste veio antes do código, de propósito.
+// o teste veio antes do código, de propósito. No fim vêm os PDFs de várias páginas (que páginas viram um papel só) e
+// a conferência de que o motor não usa o que o iPhone antigo não entende.
 'use strict';
 const motor = require('./motor-sem-navegador.js');
 
@@ -13,6 +14,15 @@ const CARTA = Array.from({ length: 6 }, (_, i) => `Prezado senhor venho por meio
   'para a semana que vem conforme a nossa conversa de ontem na portaria do predio e agradeco a atencao de sempre ate breve').join(' ');
 const REGULAMENTO = Array.from({ length: 6 }, (_, i) => `REGULAMENTO DA PROMOCAO EXEMPLO ITEM ${i + 1} GUARDE ESTE PAPEL PARA CONFERIR A SUA COMPRA ` +
   'DEPOIS COM CALMA NO CAIXA DA LOJA E TROQUE OS SEUS PONTOS POR BRINDES ATE O FIM DO MES NA LOJA MAIS PERTO DA SUA CASA').join(' ');
+
+// Papéis de clínica de imagem que só citam o exame (revisão independente da 0.9.21): a nota e a conta têm de continuar
+// com o leitor de dinheiro, que é quem lê o valor
+const PAC = 'Paciente: Beltrano Exemplo\n', DR = '\nDr. Fulano de Tal CRM 00000';
+const NOTA_CLINICA = 'NOTA FISCAL DE SERVIÇOS ELETRÔNICA\nPRESTADOR DE SERVIÇOS\nClínica Exemplo de Imagem Ltda\nTOMADOR DE SERVIÇOS\nBeltrano Exemplo\n' +
+  'Tomografia de tórax com meio de contraste, com laudo. Data do exame: 10/03/2026\n' +
+  'Ressonância do joelho com meio de contraste, com laudo. Data do exame: 12/03/2026\nVALOR TOTAL R$ 900,00';
+const CONTA_CLINICA = 'CLÍNICA EXEMPLO\nUltrassonografia com laudo\nTomografia com laudo e meio de contraste\nData do exame: 10/03/2026\nExame realizado\n' +
+  'Comentários:\nSubtotal R$ 900,00\nTaxa de serviço R$ 0,00\nTotal a pagar R$ 900,00';
 
 const CASOS = [
   // [nome, tipo esperado, texto inventado]
@@ -167,14 +177,217 @@ const CASOS = [
     'LOJA EXEMPLO LTDA\nRUA EXEMPLO 100\nV1A CL1ENTE\nDEBITO\nVALOR R$ 35,00\n10/12/2026 12:30\n' + REGULAMENTO]],
   ['Nota de serviço da prefeitura vai para o leitor de nota, não para conta de restaurante (hoje falha: cai em conta)', 'nfce',
     'PREFEITURA DO MUNICÍPIO DE EXEMPLO\nNOTA FISCAL DE SERVIÇOS ELETRÔNICA - NFS-e\nCódigo de verificação ABCD-EFGH\nPRESTADOR DE SERVIÇOS\n' +
-    'Empresa Exemplo Ltda\nTOMADOR DE SERVIÇOS\nPessoa jurídica\nDISCRIMINAÇÃO DOS SERVIÇOS\nManutenção mensal\nVALOR TOTAL DO SERVIÇO R$ 300,00', 2]
+    'Empresa Exemplo Ltda\nTOMADOR DE SERVIÇOS\nPessoa jurídica\nDISCRIMINAÇÃO DOS SERVIÇOS\nManutenção mensal\nVALOR TOTAL DO SERVIÇO R$ 300,00', 2],
+
+  // ---- Laudo de exame de imagem ou de procedimento (PDFs com texto medidos em 01/01/2027: a maioria saía como texto
+  // livre). É exame de imagem o papel que traz o nome de um exame de imagem E três palavras de laudo (as seções, o
+  // que foi visto); só o nome do exame não basta: o pedido, o agendamento e o relatório do médico também o trazem.
+  ['Laudo de ultrassom, com análise e impressão, é exame de imagem (hoje falha: cai em texto livre)', 'exame-imagem',
+    'CLÍNICA EXEMPLO DE IMAGEM\nPaciente: Beltrano Exemplo\nData do exame: 10/03/2026\nMédico solicitante: Dr. Fulano de Tal\n' +
+    'ULTRASSONOGRAFIA DO ABDOME TOTAL\nIndicação: rotina.\nAnálise:\nFígado de dimensões normais, contornos regulares e ecotextura homogênea.\n' +
+    'Vesícula biliar sem cálculos. Rins de dimensões preservadas. Ausência de líquido livre.\nImpressão:\n' +
+    'Exame dentro dos limites da normalidade.\nDr. Sicrano Exemplo CRM 00000'],
+  ['Laudo de ressonância, com método, análise e opinião, é exame de imagem (hoje falha: cai em texto livre)', 'exame-imagem',
+    'HOSPITAL EXEMPLO\nLAUDO\nRESSONÂNCIA MAGNÉTICA DO JOELHO DIREITO\nPaciente: Beltrano Exemplo\nMédico solicitante: Dr. Fulano de Tal\n' +
+    'Método: sequências ponderadas em T1 e T2, sem meio de contraste.\nAnálise: ligamentos cruzados preservados. Meniscos sem alterações. ' +
+    'Ausência de derrame articular.\nOpinião: exame sem alterações significativas.\nDr. Sicrano Exemplo CRM 00000'],
+  ['Laudo de endoscopia (exame de procedimento) é exame de imagem (hoje falha: cai em texto livre)', 'exame-imagem',
+    'SERVIÇO DE ENDOSCOPIA EXEMPLO\nENDOSCOPIA DIGESTIVA ALTA\nPaciente: Beltrano Exemplo\nExame realizado sob sedação.\n' +
+    'Esôfago: mucosa de aspecto normal.\nEstômago: mucosa de aspecto normal, pregas preservadas.\nDuodeno: sem alterações.\n' +
+    'Conclusão: exame endoscópico normal.\nDr. Sicrano Exemplo CRM 00000'],
+  ['Laudo de biópsia (anatomopatológico) é resultado de exame (hoje falha: cai em texto livre)', 'resultado-exame',
+    'LABORATÓRIO EXEMPLO DE PATOLOGIA\nEXAME ANATOMOPATOLÓGICO\nPaciente: Beltrano Exemplo\nMédico solicitante: Dr. Fulano de Tal\n' +
+    'Material: fragmentos de biópsia.\nMacroscopia: três fragmentos de tecido pardo-claro.\nMicroscopia: os cortes mostram mucosa sem atipias.\n' +
+    'Conclusão: ausência de malignidade na amostra.\nDr. Sicrano Exemplo CRM 00000'],
+  ['Página de laudo que fala em "manipulação" de uma cirurgia, com paciente e CRM, não é receita (hoje falha: cai em receita)', 'livre',
+    'Paciente: Beltrano Exemplo\nData do exame: 10/03/2026\nAlterações pós-operatórias relacionadas à manipulação cirúrgica prévia.\n' +
+    'Demais estruturas preservadas.\nDr. Sicrano Exemplo CRM 00000'],
+  ['Laudo com o nome das seções sozinho na linha, sem dois-pontos, é exame de imagem (hoje falha: cai em texto livre)', 'exame-imagem',
+    'CLÍNICA EXEMPLO\nPaciente: Beltrano Exemplo\nData do exame: 10/03/2026\nULTRASSONOGRAFIA COM DOPPLER DAS CARÓTIDAS\nINDICAÇÃO\nRotina.\nANÁLISE\n' +
+    'Artérias de calibre e trajeto habituais, com fluxo de padrão habitual.\nCONCLUSÃO\nExame dentro da normalidade.\nDr. Sicrano Exemplo CRM 00000'],
+  ['Laudo curto de colonoscopia é exame de imagem (hoje falha: cai em texto livre)', 'exame-imagem',
+    'COLONOSCOPIA\nPaciente: Beltrano Exemplo\nPreparo adequado.\nAparelho introduzido até o ceco.\nMucosa de aspecto normal em todos os segmentos.\n' +
+    'CONCLUSÃO\nExame normal.\nDr. Sicrano Exemplo CRM 00000'],
+  ['Carta em que "análise" e "conclusão" caem no fim de uma linha do texto corrido não é laudo', 'livre',
+    'Prezado doutor,\nencaminho o paciente Beltrano Exemplo, que fez uma tomografia e aguarda a sua análise\ndo caso para chegarmos a uma conclusão\n' +
+    'sobre o tratamento. Data do exame: 10/03/2026.\nAtenciosamente, Dr. Fulano de Tal CRM 00000'],
+  // guardas: o que hoje funciona tem de continuar funcionando
+  ['Pedido de exame de imagem continua pedido, não vira laudo', 'pedido-exame',
+    'PEDIDO DE EXAME\nPaciente: Beltrano Exemplo\nSolicito:\nUltrassonografia de abdome total com Doppler\nTomografia de tórax sem contraste\n' +
+    'Indicação clínica: dor abdominal a esclarecer.\nDr. Fulano de Tal CRM 00000'],
+  ['Agendamento de exame de imagem não é laudo ("data da impressão" é a data em que o papel foi impresso)', 'livre',
+    'CLÍNICA EXEMPLO DE IMAGEM\nData da impressão: 01/03/2026\nCONFIRMAÇÃO DE AGENDAMENTO\nPaciente: Beltrano Exemplo\n' +
+    'Exame: Ressonância magnética do joelho\nData do exame: 12/03/2026 às 08:00\nPreparo: jejum de 4 horas. Chegar 20 minutos antes.\n' +
+    'Data da impressão: 01/03/2026'],
+  ['Relatório do médico que cita uma tomografia não é laudo de exame', 'livre',
+    'RELATÓRIO MÉDICO\nPaciente: Beltrano Exemplo\nPaciente em acompanhamento desde 2024. Trouxe tomografia de tórax recente, sem alterações.\n' +
+    'Segue em acompanhamento, com retorno em seis meses.\nDr. Fulano de Tal CRM 00000', 2],
+  ['Atestado que cita um exame de imagem continua atestado', 'atestado',
+    'ATESTADO\nAtesto para os devidos fins que o paciente Beltrano Exemplo compareceu a esta clínica nesta data para realizar ' +
+    'ressonância magnética.\nDr. Fulano de Tal CRM 00000', 2],
+  ['Exame de laboratório que traz "laudo" e "conclusão" continua resultado de exame', 'resultado-exame',
+    'LABORATÓRIO EXEMPLO\nLAUDO DE EXAMES\nPaciente: Beltrano Exemplo\nHEMOGRAMA\nMaterial: sangue\nMétodo: automatizado\n' +
+    'Hemoglobina 14,0 g/dL Valores de referência: 13,0 a 17,0 g/dL\nGlicemia 90 mg/dL Valores de referência: 70 a 99 mg/dL\n' +
+    'Conclusão: resultados dentro da referência.\nLiberado por Dr. Sicrano Exemplo'],
+  ['Laudo técnico de vistoria (engenharia) continua laudo técnico, não vira exame', 'laudo-tecnico',
+    'LAUDO TÉCNICO DE VISTORIA\nImóvel: Rua Exemplo 100\nObjetivo: verificar as condições da instalação elétrica.\n' +
+    'Metodologia: inspeção visual e medições.\nConstatações: quadro de distribuição sem alterações, fiação preservada.\n' +
+    'Conclusão: instalação em conformidade.\nResponsável técnico: Eng. Fulano de Tal CREA 000000\nART 0000000'],
+  ['Nota de serviço de uma clínica de imagem continua nota', 'nfce',
+    'PREFEITURA DO MUNICÍPIO DE EXEMPLO\nNOTA FISCAL DE SERVIÇOS ELETRÔNICA - NFS-e\nPRESTADOR DE SERVIÇOS\nClínica Exemplo de Imagem Ltda\n' +
+    'TOMADOR DE SERVIÇOS\nBeltrano Exemplo\nDISCRIMINAÇÃO DOS SERVIÇOS\nUltrassonografia de abdome total. Exame realizado em 10/03/2026. ' +
+    'Laudo entregue.\nVALOR TOTAL DO SERVIÇO R$ 300,00', 2],
+  ['Receita para farmácia de manipulação ("manipular", com dose) continua receita', 'receita-medica',
+    'RECEITUÁRIO\nPaciente: Beltrano Exemplo\nManipular:\nSubstância Exemplo 100 mg\nExcipiente qsp 1 cápsula\nTomar 1 cápsula ao dia\n' +
+    'Farmácia de manipulação\nDr. Fulano de Tal CRM 00000'],
+  ['Papel que só manda levar à farmácia de manipulação, com paciente e CRM, continua receita', 'receita-medica',
+    'Paciente: Beltrano Exemplo\nLevar à farmácia de manipulação de sua preferência\nDr. Fulano de Tal CRM 00000', 2],
+
+  // ---- Revisão independente da 0.9.21 (01/01/2027): cada defeito achado virou um caso, vermelho antes do conserto.
+  // 1) O papel de dinheiro que cita exames não perde o leitor de dinheiro (e com ele o valor)
+  ['Nota de serviço de clínica com dois exames ("com laudo", "meio de contraste", "data do exame") continua nota (hoje falha: vira exame)', 'nfce', NOTA_CLINICA],
+  ['A mesma nota, lida três vezes, continua nota (hoje falha: vira exame)', 'nfce', NOTA_CLINICA, 3],
+  ['Conta de clínica com subtotal e total, que cita exame, laudo e contraste, continua conta (hoje falha: vira exame)', 'conta', CONTA_CLINICA, 3],
+  // 2) Laudo que a versão publicada já reconhecia continua reconhecido: o nome do exame escrito de outro jeito
+  ['Laudo de raio X escrito "RX" é exame de imagem (hoje falha: cai em texto livre)', 'exame-imagem',
+    'CLÍNICA EXEMPLO\n' + PAC + 'RX DE TÓRAX PA E PERFIL\nTécnica: digital.\nAchados: pulmões expandidos.\nConclusão: exame normal.' + DR],
+  ['Laudo de tomografia escrito "TC" é exame de imagem (hoje falha: cai em texto livre)', 'exame-imagem',
+    'CLÍNICA EXEMPLO\n' + PAC + 'TC DE CRÂNIO\nTécnica: cortes axiais.\nAchados: sem sangramento.\nConclusão: exame normal.' + DR],
+  ['Laudo de ecografia é exame de imagem (hoje falha: cai em texto livre)', 'exame-imagem',
+    PAC + 'ECOGRAFIA OBSTÉTRICA\nTécnica: via abdominal.\nAchados: feto único.\nConclusão: gestação tópica.' + DR],
+  ['Laudo de "ultra-sonografia" (com hífen) é exame de imagem (hoje falha: cai em texto livre)', 'exame-imagem',
+    PAC + 'ULTRA-SONOGRAFIA DE ABDOME\nTécnica: transdutor convexo.\nAchados: fígado normal.\nConclusão: exame normal.' + DR],
+  ['Laudo de "ultrasonografia" (um S só) é exame de imagem (hoje falha: cai em texto livre)', 'exame-imagem',
+    PAC + 'ULTRASONOGRAFIA DE ABDOME\nTécnica: transdutor convexo.\nAchados: fígado normal.\nConclusão: exame normal.' + DR],
+  ['Laudo de eletroneuromiografia é exame de imagem (hoje falha: cai em texto livre)', 'exame-imagem',
+    PAC + 'ELETRONEUROMIOGRAFIA\nExame realizado em 10/03/2026\nTécnica: agulha.\nAchados: normais.\nConclusão: normal.' + DR],
+  ['Página de laudo sem o nome do exame, com termo que só laudo de imagem tem (ecotextura), é exame de imagem (hoje falha: cai em texto livre)', 'exame-imagem',
+    PAC + 'Fígado de ecotextura homogênea e contornos regulares.\nVesícula de paredes finas.\nConclusão: exame normal.' + DR],
+  ['Laudo com espaço antes dos dois-pontos da seção é exame de imagem (hoje falha: cai em texto livre)', 'exame-imagem',
+    'ULTRASSONOGRAFIA DO ABDOME\n' + PAC + 'Análise : fígado de contornos regulares\nImpressão : normal\nComentários : nenhum' + DR],
+  ['Página de laudo de endoscopia sem o nome do exame ("mucosa" é termo de laudo) é exame de imagem (hoje falha: cai em texto livre)', 'exame-imagem',
+    PAC + 'Esôfago de calibre e mucosa normais.\nEstômago com mucosa íntegra.\nConclusão: exame normal.' + DR],
+  // 3) O papel que só cita o exame não é laudo: falta a seção de laudo no começo de uma linha
+  ['Confirmação de agendamento que fala do laudo ("o laudo fica pronto") não é laudo (hoje falha: vira exame)', 'livre',
+    'CONFIRMAÇÃO DE AGENDAMENTO\n' + PAC + 'Ressonância magnética do joelho\nData do exame: 12/03/2026\nO laudo fica pronto em 3 dias. Retire o laudo na recepção.'],
+  ['Agendamento de exame com contraste não é laudo (hoje falha: vira exame)', 'livre',
+    'CLÍNICA EXEMPLO\nCONFIRMAÇÃO DE AGENDAMENTO\n' + PAC + 'Tomografia de abdome\nData do exame: 12/03/2026\nO exame usa meio de contraste. Jejum de 4 horas.\nO laudo fica pronto em 3 dias.'],
+  ['Protocolo de retirada de exame não é laudo (hoje falha: vira exame)', 'livre',
+    'CLÍNICA EXEMPLO DE IMAGEM\nPROTOCOLO DE RETIRADA\n' + PAC + 'Exame: Ultrassonografia de abdome\nData do exame: 10/03/2026\n' +
+    'Laudo disponível em 12/03/2026 pelo site.\nPara retirar o laudo apresente este protocolo.'],
+  ['Termo de consentimento para exame com contraste não é laudo (hoje falha: vira exame)', 'livre',
+    'TERMO DE CONSENTIMENTO\n' + PAC + 'Autorizo a realização de tomografia com meio de contraste. O meio de contraste pode causar reação. ' +
+    'Declaro a ausência de alergias.\nAssinatura'],
+  ['Relatório do médico que cita o laudo de uma tomografia ("sem alterações", "ausência de", "preservada") não é laudo (hoje falha: vira exame)', 'livre',
+    'RELATÓRIO MÉDICO\n' + PAC + 'Trouxe tomografia recente com laudo sem alterações. Ausência de febre. Força preservada. Segue em acompanhamento.' + DR],
+  ['Relatório de fisioterapia que cita ultrassom terapêutico não é laudo de exame (hoje falha: vira exame)', 'livre',
+    'RELATÓRIO DE FISIOTERAPIA\n' + PAC + 'Paciente fez ultrassom terapêutico em 10 sessões. Força preservada, ausência de dor, marcha sem alterações.\n' +
+    'Fulano de Tal CREFITO 00000'],
+  ['Laudo de perícia que anexa uma ressonância não é laudo de exame de imagem (hoje falha: vira exame)', 'livre',
+    'LAUDO MÉDICO PERICIAL\n' + PAC + 'Anexou ressonância do joelho.\nConclusão: incapacidade temporária. Sensibilidade preservada.' + DR],
+  ['Guia do convênio para tomografia não é laudo (hoje falha: vira exame)', 'livre',
+    'GUIA DE SERVIÇO SP/SADT\nOperadora Exemplo\n' + PAC + 'Tomografia de tórax\nMeio de contraste\nIndicação clínica: dor\nData do exame: 10/03/2026\nLaudo'],
+  ['Orçamento de clínica de imagem, lido três vezes, continua orçamento (hoje falha: vira exame)', 'orcamento',
+    'ORÇAMENTO\nClínica Exemplo\nTomografia com meio de contraste R$ 500,00\nRessonância sem meio de contraste R$ 700,00\nLaudo incluso\n' +
+    'Validade da proposta: 30 dias', 3],
+  // 4) "Biópsia" é o nome de um exame: sozinha não faz um resultado de exame
+  ['Atestado que cita uma biópsia continua atestado (hoje falha: vira resultado de exame)', 'atestado',
+    'ATESTADO\nAtesto que o paciente Beltrano Exemplo realizou biópsia de pele nesta data. Material da biópsia enviado ao laboratório.\n' +
+    'Repouso de 2 dias.' + DR],
+  ['Pedido de exame anatomopatológico, lido três vezes, continua pedido (hoje falha: vira resultado de exame)', 'pedido-exame',
+    'PEDIDO DE EXAME\n' + PAC + 'Solicito exame anatomopatológico\nBiópsia de pele\nLaboratório Exemplo' + DR, 3],
+  ['Laudo curtíssimo de endoscopia que cita biópsia não vira resultado de laboratório: fica texto livre, como na versão publicada ' +
+    '(hoje falha: vira resultado de exame)', 'livre',
+    'ENDOSCOPIA DIGESTIVA ALTA\n' + PAC + 'Esôfago: mucosa normal.\nEstômago: realizadas biópsias do antro. Teste de urease: resultado negativo.\n' +
+    'Biópsia enviada ao laboratório.\nConclusão: gastrite leve.' + DR],
+  // 5) A receita de manipulação, nas outras formas de escrever
+  ['Receita que manda levar "às farmácias de manipulação" (no plural) continua receita (hoje falha: cai em texto livre)', 'receita-medica',
+    PAC + 'Levar às farmácias de manipulação de sua preferência' + DR],
+  ['Receita de "fórmula para manipulação" continua receita (hoje falha: cai em texto livre)', 'receita-medica',
+    PAC + 'Fórmula para manipulação\nCreme exemplo 2% 30 g\nAplicar à noite' + DR],
+  ['Receita que pede à farmácia "a manipulação da fórmula" continua receita (hoje falha: cai em texto livre)', 'receita-medica',
+    PAC + 'Solicito à farmácia a manipulação da fórmula:\nUreia 10%\nCreme base qsp 60 g\nAplicar à noite' + DR]
+];
+
+// ---- PDF de várias páginas (revisão independente da 0.9.21). Cada página chega como o formatos/pdf.js a entrega: o
+// texto dela. Só vira um papel só a página que continua o laudo de cima: a que não traz outro paciente, outra data nem
+// dinheiro, e que repete o cabeçalho (ou, sem cabeçalho, segue com palavras de laudo). O resto continua a ser o que é.
+const CAB = (quem, dia) => `CLÍNICA EXEMPLO DE IMAGEM\nRua Exemplo, 100 - Centro\nPaciente: ${quem}\nData do exame: ${dia}\n`;
+const ASSINA = '\nDr. Sicrano Exemplo CRM 00000';
+const ULTRASSOM = (quem, dia) => CAB(quem, dia) + 'ULTRASSONOGRAFIA DO ABDOME TOTAL\nAnálise:\nFígado de contornos regulares e ecotextura homogênea.\n' +
+  'Impressão:\nExame normal.' + ASSINA;
+const RESSONANCIA = (quem, dia) => CAB(quem, dia) + 'RESSONÂNCIA MAGNÉTICA DO JOELHO\nTécnica: sequências ponderadas em T1 e T2.\nAnálise:\n' +
+  'Meniscos de contornos regulares.\nOpinião:\nExame normal.' + ASSINA;
+const SANGUE = (dia, linhas) => `LABORATÓRIO EXEMPLO\nPaciente: Beltrano Exemplo\nColetado em ${dia}\nMaterial: sangue\nMétodo: automatizado\n` + linhas;
+const BELTRANO = 'Beltrano Exemplo', SICRANA = 'Sicrana Exemplo', DIA = '10/03/2026';
+// [nome, páginas, papéis esperados ("tipo:páginas"; "?" é qualquer tipo que não seja de exame), o que mais conferir, opções]
+const PDFS = [
+  ['Laudo de três páginas com o cabeçalho repetido é um papel só', [ULTRASSOM(BELTRANO, DIA), CAB(BELTRANO, DIA) + 'Figuras 1 a 4',
+    CAB(BELTRANO, DIA) + 'Assinado eletronicamente' + ASSINA], ['exame-imagem:1+2+3']],
+  ['Laudo cuja última página só traz a conclusão, sem cabeçalho, é um papel só',
+    [CAB(BELTRANO, DIA) + 'ULTRASSONOGRAFIA DO ABDOME TOTAL\nAnálise:\nFígado de contornos regulares e ecotextura homogênea.',
+      'CONCLUSÃO\nExame dentro da normalidade.' + ASSINA], ['exame-imagem:1+2']],
+  ['Exame de laboratório de duas páginas, com o mesmo cabeçalho, é um papel só',
+    [SANGUE(DIA, 'Glicose 90 mg/dL\nValores de referência: 70 a 99 mg/dL'), SANGUE(DIA, 'Colesterol total 180 mg/dL\nValores de referência: até 190 mg/dL')],
+    ['resultado-exame:1+2']],
+  ['Dois laudos de pessoas diferentes no mesmo PDF são dois papéis, cada um com a sua data (hoje falha: vira um papel, com uma data só)',
+    [ULTRASSOM(BELTRANO, DIA), RESSONANCIA(SICRANA, '15/04/2026')], ['exame-imagem:1', 'exame-imagem:2'], { datas: [DIA, '15/04/2026'] }],
+  ['Mesma clínica, mesmo dia, outro paciente: dois papéis (hoje falha: vira um papel)',
+    [ULTRASSOM(BELTRANO, DIA), ULTRASSOM(SICRANA, DIA)], ['exame-imagem:1', 'exame-imagem:2']],
+  ['Dois exames de laboratório da mesma pessoa, de anos diferentes, são dois papéis, cada um com a sua data (hoje falha: fica só a data do primeiro)',
+    [SANGUE('10/03/2025', 'Glicose 90 mg/dL\nValores de referência: 70 a 99 mg/dL'), SANGUE('10/03/2026', 'Glicose 120 mg/dL\nValores de referência: 70 a 99 mg/dL')],
+    ['resultado-exame:1', 'resultado-exame:2'], { datas: ['10/03/2025', '10/03/2026'] }],
+  ['Laudo e, na página seguinte, um recibo curto: o recibo não some dentro do laudo (hoje falha: vira um papel)',
+    [ULTRASSOM(BELTRANO, DIA), 'CLÍNICA EXEMPLO DE IMAGEM\nRECIBO\nRecebi de Beltrano Exemplo R$ 300,00\n12/03/2026'], ['exame-imagem:1', '?:2']],
+  ['Página que repete o cabeçalho da clínica mas traz dinheiro não entra no laudo (hoje falha: vira um papel)',
+    [ULTRASSOM(BELTRANO, DIA), CAB(BELTRANO, DIA) + 'Recebemos a importância de R$ 300,00 pelo exame acima.'], ['exame-imagem:1', '?:2']],
+  ['Laudo e, na página seguinte, uma folha de orientações sem cabeçalho nem palavra de laudo: dois papéis (hoje falha: vira um papel)',
+    [ULTRASSOM(BELTRANO, DIA), 'ORIENTAÇÕES\nBeba bastante água.\nEvite esforço por dois dias.'], ['exame-imagem:1', '?:2']],
+  ['Laudo e a nota fiscal da clínica na página seguinte: dois papéis, e a nota com o valor (hoje falha: um papel, sem valor)',
+    [ULTRASSOM(BELTRANO, DIA), NOTA_CLINICA], ['exame-imagem:1', 'nfce:2'], { valor: [null, 900] }],
+  ['Laudo e o relatório de outro médico, de outra data: dois papéis (hoje falha: vira um papel)',
+    [ULTRASSOM(BELTRANO, DIA), 'RELATÓRIO MÉDICO\nPaciente: Beltrano Exemplo\nEm acompanhamento. Retorno em 20/05/2026.\nDr. Outro Exemplo CRM 11111'],
+    ['exame-imagem:1', '?:2']],
+  ['Carta, laudo e roteiro de viagem no mesmo PDF: três papéis (hoje falha: vira um papel)',
+    ['CARTA\nOlá, segue o que pediu.\nAbraço', ULTRASSOM(BELTRANO, DIA), 'Roteiro de viagem\nDia 1: praia\nHotel Exemplo 20/07/2026'],
+    ['?:1', 'exame-imagem:2', '?:3']],
+  ['PDF em que nenhuma página é laudo (relatório, contrato e declaração) não vira exame (hoje falha: vira um exame de imagem)',
+    ['RELATÓRIO MÉDICO\nPaciente: Beltrano Exemplo\nTrouxe tomografia de tórax. Ausência de febre.' + ASSINA,
+      'CONTRATO DE PRESTAÇÃO\nCláusula 1. Comentários: nenhum.\nAssinado em 10/03/2026', 'DECLARAÇÃO\nForça preservada.'], ['?:1', '?:2', '?:3']],
+  ['Com o tipo escolhido à mão (exame de imagem), dois laudos diferentes continuam dois papéis (hoje falha: vira um papel)',
+    [ULTRASSOM(BELTRANO, DIA), RESSONANCIA(SICRANA, '15/04/2026')], ['exame-imagem:1', 'exame-imagem:2'], {}, { tipo: 'exame-imagem' }]
 ];
 
 const L = motor();
 let falhas = 0, certos = 0;
+const confere = (certo, nome, veio) => { if (certo) { certos++; console.log('  ✓ ' + nome); } else { falhas++; console.log(`  ✗ ${nome} — ${veio}`); } };
 CASOS.forEach(([nome, esperado, texto, vezes = 1]) => {
   const veio = L.texto.detectDocType(Array.isArray(texto) ? texto.map(text => ({ text })) : Array.from({ length: vezes }, () => ({ text: texto })));
-  if (veio === esperado) { certos++; console.log('  ✓ ' + nome); } else { falhas++; console.log(`  ✗ ${nome} — esperado ${esperado}, veio ${veio}`); }
+  confere(veio === esperado, nome, `esperado ${esperado}, veio ${veio}`);
 });
-console.log(falhas ? `\n${falhas} falha(s), ${certos} certo(s)` : `\nOK: ${certos} conferências`);
-process.exit(falhas ? 1 : 0);
+
+(async () => {
+  L.precisa = async () => {};   // nada a carregar: as páginas já chegam como texto
+  const EXAMES = ['exame-imagem', 'resultado-exame'];
+  for (const [nome, paginas, esperado, mais = {}, opcoes = {}] of PDFS) {
+    const papeis = await L.ler(paginas.map((texto, i) => ({ texto, arquivo: 'exemplo.pdf', formato: 'pdf', pagina: i + 1, nome: 'exemplo.pdf, página ' + (i + 1) })), opcoes);
+    const veio = papeis.map(p => p.tipo + ':' + (p.fonte.paginas ? p.fonte.paginas.map(x => x.n) : [p.fonte.pagina]).join('+'));
+    const datas = papeis.map(p => (p.result.fields.find(f => f.key === 'Data') || {}).val);
+    const valor = papeis.map(p => p.result.valor);
+    const certo = veio.length === esperado.length && esperado.every((e, i) => e[0] === '?' ? veio[i].endsWith(e.slice(1)) && !EXAMES.includes(papeis[i].tipo) : veio[i] === e)
+      && (!mais.datas || String(datas) === String(mais.datas)) && (!mais.valor || String(valor) === String(mais.valor));
+    confere(certo, nome, `esperado ${esperado.join(' | ')}${mais.datas ? ', datas ' + mais.datas : ''}${mais.valor ? ', valor ' + mais.valor : ''}; ` +
+      `veio ${veio.join(' | ')}, datas ${datas}, valor ${valor}`);
+  }
+
+  // O que o iPhone antigo (Safari antes do 16.4) não entende: o "olhar para trás" numa expressão, (?<! e (?<=. Um só
+  // deles derruba o arquivo inteiro, e o leitura.js e a pasta leitura/ são a base de tudo: sem eles nada é lido
+  const fs = require('fs'), path = require('path'), raiz = path.join(__dirname, '..');
+  const base = ['leitura.js'].concat(fs.readdirSync(path.join(raiz, 'leitura')).filter(a => a.endsWith('.js')).map(a => 'leitura/' + a));
+  const comOlharParaTras = base.filter(a => /\(\?<[!=]/.test(fs.readFileSync(path.join(raiz, a), 'utf8')));
+  confere(!comOlharParaTras.length, 'A base do motor (leitura.js e a pasta leitura/) não usa "olhar para trás", que o iPhone antigo não entende (hoje falha)',
+    'usa em ' + comOlharParaTras.join(', '));
+
+  console.log(falhas ? `\n${falhas} falha(s), ${certos} certo(s)` : `\nOK: ${certos} conferências`);
+  process.exit(falhas ? 1 : 0);
+})();
