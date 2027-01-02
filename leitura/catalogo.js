@@ -257,6 +257,8 @@
     bioimpedancia: /INBODY|BIOIMPED[AÂ]NCIA|COMPOSI[CÇ][AÃ]O CORPORAL|MASSA (?:MUSCULAR|MAGRA|DE GORDURA)|GORDURA (?:CORPORAL|VISCERAL)|[AÁ]GUA CORPORAL|TAXA METAB|\bIMC\b|PERCENTUAL DE GORDURA|MASSA ESQUEL|N[IÍ]VEL DE GORDURA/,
     transferencia: /\bPIX\b|COMPROVANTE DE TRANS(?:A[CÇ][AÃ]O|FER[EÊ]NCIA)|TRANSFER[EÊ]NCIA (?:EFETUADA|REALIZADA|ENVIADA)|RESUMO DA TRANSFER[EÊ]NCIA|VALOR TRANSFERIDO|(?:^|\n) *DATA DA TRANSFER[EÊ]NCIA *(?:\n|$)|TIPO DE TRANSFER[EÊ]NCIA|CHAVE PIX|ID DA TRANSA[CÇ][AÃ]O|\bTED\b|QUEM RECEBEU|QUEM PAGOU|\bE2E\b|FAVORECIDO|RECEBEDOR/,
     extrato: /EXTRATO|SALDO (?:ANTERIOR|DO DIA|EM CONTA|(?:TOTAL )?DISPON)|\bSALDO\b[^\n]{0,25}\d,\d{2}|LAN[CÇ]AMENTOS/,
+    // "recebemos de", "referente" e "quitação" também estão na carta, no contrato, na cobrança e no canhoto da nota em folha
+    recibo: /\bRECIBO\b|RECEBI DE|A IMPORT[AÂ]NCIA DE|POR SER VERDADE|TERMO DE QUITA|PARA MAIOR CLARE|FIRM[OA](?:MOS)? O PRESENTE/,
     // "apólice", "segurado", "seguradora", "franquia" e "sinistro" estão também na nota fiscal de um conserto pago pelo seguro
     seguro: /PR[EÊ]MIO (?:L[IÍ]QUIDO|TOTAL)|PRE[CÇ]O TOTAL DO SEGURO|COBERTURAS?\b|VIG[EÊ]NCIA|CORRETOR|IMPORT[AÂ]NCIA SEGURADA|\bSUSEP\b/,
     // site e e-mail estão em qualquer papel timbrado; print de tela é o que traz os botões da tela
