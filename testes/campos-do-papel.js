@@ -46,7 +46,7 @@ const VELHA = (() => {
 const CUPOM_DE = data => CUPOM.replace('10/03/2026', data);
 const PIX_DE = data => 'BANCO EXEMPLO\nComprovante de transferência Pix\nValor R$ 150,00\nData do pagamento ' + data + '\nQuem recebeu\nNome: Fulano Exemplo\nID da transação E000';
 // recibo digitado e orçamento de marcenaria, inventados
-const RECIBO = valor => 'RECIBO\nDeclaro para os devidos fins que a profissional Fulana de Tal,\nportadora do CPF: 000.000.000-00, recebeu o pagamento de ' + valor + '\n(quatrocentos e oitenta reais) referente a realização de 10 sessões de fisioterapia\nCidade Exemplo, 10 de março de 2026';
+const RECIBO = (valor, ano = 2026) => 'RECIBO\nDeclaro para os devidos fins que a profissional Fulana de Tal,\nportadora do CPF: 000.000.000-00, recebeu o pagamento de ' + valor + '\n(quatrocentos e oitenta reais) referente a realização de 10 sessões de fisioterapia\nCidade Exemplo, 10 de março de ' + ano;
 const ORCAMENTO = fim => 'ORÇAMENTO Nº 000123\nCliente: Fulano de Tal\nDescrição Qtd Unitário Total\nArmário de cozinha 1 R$ 8.000,00 R$ 8.000,00\nBancada 1 R$ 4.500,00 R$ 4.500,00\nValidade da proposta: 10 dias\n' + fim + '\nCondições de pagamento: a combinar';
 // o comprovante de transferência do app do banco: "valor" numa linha, o valor na de baixo, depois a data e de/para
 const COMPROVANTE_TRANSF = valor => 'valor\n' + valor + '\ndata da transferência\n05/03/2024\nde\nFulano de Tal\nagência 0001 conta 12345-6\npara\nBeltrana de Tal\nagência 0002 conta 7654321-0\nautenticação\n0A1B2C3D4E5F0A1B2C3D4E5F';
@@ -210,6 +210,10 @@ const CASOS = [
     () => ler('recibo', RECIBO('R$480,00'), RECIBO('quatrocentos e oitenta')), r => r.valor === null],
   ['Recibo em que o saldo que falta pagar não é o valor recebido',
     () => ler('recibo', RECIBO('R$480,00') + '\nSaldo devedor: R$ 900,00', RECIBO('R$480,00') + '\nSaldo devedor: R$ 900,00'), r => r.valor === 480],
+  ['Recibo antigo (2019) com a data lida numa leitura só: a data vale como está escrita, o recibo não é papel de maquininha (hoje falha: sem data)',
+    () => ler('recibo', RECIBO('R$480,00', 2019), RECIBO('R$480,00', 2019).replace(/\nCidade.*$/, '')), r => r.valor === 480 && r.data === '10/03/2019'],
+  ['Orçamento antigo (2019): a data de emissão lida numa leitura só vale como está escrita (hoje falha: fica a validade)',
+    () => ler('orcamento', 'Data: 14/05/2019\n' + ORCAMENTO('TOTAL GERAL: 12.500,00'), ORCAMENTO('TOTAL GERAL: 12.500,00')), r => r.valor === 12500 && r.data === '14/05/2019'],
   ['Orçamento com "TOTAL GERAL" numa linha só: sai o total (hoje falha: sem valor)',
     () => ler('orcamento', ORCAMENTO('TOTAL GERAL: 12.500,00'), ORCAMENTO('TOTAL GERAL: 12.500,00')), r => r.valor === 12500],
   ['Orçamento: o preço de cada item, mesmo com "R$", não é o total (só a linha do total vale)',
