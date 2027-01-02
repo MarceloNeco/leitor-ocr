@@ -381,11 +381,14 @@ CASOS.forEach(([nome, esperado, texto, vezes = 1]) => {
   }
 
   // O que o iPhone antigo (Safari antes do 16.4) não entende: o "olhar para trás" numa expressão, (?<! e (?<=. Um só
-  // deles derruba o arquivo inteiro, e o leitura.js e a pasta leitura/ são a base de tudo: sem eles nada é lido
+  // deles derruba o arquivo inteiro: na base (leitura.js e a pasta leitura/) nada mais é lido; num leitor (leitores/),
+  // o papel daquele tipo cai em texto livre, sem valor. Vale para todo o código do app; as bibliotecas de fora
+  // (libs/, tesseract/) não entram
   const fs = require('fs'), path = require('path'), raiz = path.join(__dirname, '..');
-  const base = ['leitura.js'].concat(fs.readdirSync(path.join(raiz, 'leitura')).filter(a => a.endsWith('.js')).map(a => 'leitura/' + a));
-  const comOlharParaTras = base.filter(a => /\(\?<[!=]/.test(fs.readFileSync(path.join(raiz, a), 'utf8')));
-  confere(!comOlharParaTras.length, 'A base do motor (leitura.js e a pasta leitura/) não usa "olhar para trás", que o iPhone antigo não entende (hoje falha)',
+  const js = pasta => fs.readdirSync(path.join(raiz, pasta)).filter(a => a.endsWith('.js')).map(a => (pasta === '.' ? '' : pasta + '/') + a);
+  const doApp = ['.', 'leitura', 'leitores', 'formatos'].flatMap(js);
+  const comOlharParaTras = doApp.filter(a => /\(\?<[!=]/.test(fs.readFileSync(path.join(raiz, a), 'utf8')));
+  confere(doApp.length > 20 && !comOlharParaTras.length, 'O código do app (a raiz e as pastas leitura/, leitores/ e formatos/) não usa "olhar para trás", que o iPhone antigo não entende (hoje falha: leitor de canhoto e de extrato)',
     'usa em ' + comOlharParaTras.join(', '));
 
   console.log(falhas ? `\n${falhas} falha(s), ${certos} certo(s)` : `\nOK: ${certos} conferências`);

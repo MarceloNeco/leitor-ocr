@@ -38,6 +38,20 @@ const ANTIGA = (() => {
 })();
 const NOTA_ANTIGA = data => NOTA_SERVICO.replace('10/03/2026', data);
 
+// um campo qualquer do papel (os casos do canhoto olham a autorização)
+const campoDe = (tipo, chave, ...textos) => {
+  const r = L.texto.buildResult(textos.map((t, i) => leitura(t, i + 1)), tipo, [], 0, [], []);
+  return (r.fields.find(f => f.key === chave) || {}).val || '';
+};
+const CANHOTO = meio => 'LOJA EXEMPLO LTDA\nRUA EXEMPLO 100\nVIA CLIENTE\nCREDITO A VISTA\n' + meio + '\nVALOR R$ 35,00\n10/12/2026 12:30';
+// a foto de um extrato com duas linhas certas e mais uma: devolve "data valor" dessa terceira, ou quantos lançamentos saíram
+const extratoCom = linha => {
+  const texto = 'BANCO EXEMPLO S.A.\nEXTRATO DE CONTA CORRENTE\nAgência 0001 Conta 12345-6\nData Histórico Valor Saldo\n01/03/2026 SALDO ANTERIOR 1.000,00\n' +
+    '02/03/2026 PIX RECEBIDO FULANO EXEMPLO 200,00 1.200,00\n03/03/2026 COMPRA CARTAO LOJA EXEMPLO -50,00 1.150,00\n' + linha;
+  const itens = L.resultado({ readings: [leitura(texto, 1), leitura(texto, 2)], tipo: 'extrato', codes: [], tilt: 0, grandes: [], datas: [], label: 'foto' }).itens || [];
+  return itens.length === 3 ? itens[2].data + ' ' + itens[2].valor.toFixed(2) : itens.length + ' lançamentos';
+};
+
 const CASOS = [
   // ---- Valor: o rótulo do total no fim de uma linha e o número na linha de baixo
   ['Nota em folha: o total na linha de baixo vai para o campo quando duas leituras concordam (hoje falha: fica vazio)',
@@ -136,7 +150,20 @@ const CASOS = [
     r => r.loja === 'CONDOMINIO EXEMPLO LTDA'],
   ['Nota de serviço: "prestador: loja" na mesma linha é o nome da loja',
     () => duas('nfce', 'NFS-E\nPRESTADOR: OFICINA EXEMPLO LTDA\nVALOR TOTAL 35,00\nMANUTENCAO MENSAL'),
-    r => r.loja === 'OFICINA EXEMPLO LTDA']
+    r => r.loja === 'OFICINA EXEMPLO LTDA'],
+
+  // ---- O que três expressões do canhoto e do extrato garantem. Na 0.9.22 elas foram reescritas sem o "olhar para
+  // trás", que o iPhone antigo não entende; estes casos fixam o resultado, para a reescrita não mudar nada
+  ['Canhoto em cima de um cupom: o "protocolo de autorização" do cupom não é a autorização do canhoto',
+    () => campoDe('cartao', 'Autorização', CANHOTO('PROTOCOLO DE AUTORIZACAO: 123456789012')), r => r === ''],
+  ['Canhoto com o protocolo do cupom e, depois, a autorização dele: vale a do canhoto',
+    () => campoDe('cartao', 'Autorização', CANHOTO('PROTOCOLO DE AUTORIZACAO: 123456789012\nAUT 0654321')), r => r === '0654321'],
+  ['Canhoto: "AUTORIZACAO = 0012345" continua lida',
+    () => campoDe('cartao', 'Autorização', CANHOTO('AUTORIZACAO = 0012345')), r => r === '0012345'],
+  ['Extrato: um número de referência com ponto e vírgula, no meio da linha, não vira o valor do lançamento',
+    () => extratoCom('04/03/2026 PAGAMENTO CONTA REF 1234.567,89 -100,00 1.050,00'), r => r === '04/03/2026 -100.00'],
+  ['Extrato: uma referência em forma de ano/mês/dia na descrição não é uma segunda data, e o lançamento fica',
+    () => extratoCom('04/03/2026 TARIFA REF 2026/03/04 LOJA EXEMPLO -10,00 1.140,00'), r => r === '04/03/2026 -10.00']
 ];
 
 let falhas = 0, certos = 0;
