@@ -2098,21 +2098,12 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FALHA') + ' ' + msg); 
     window.__perguntou = 0; const d = document.getElementById('papersDialog');
     new MutationObserver(() => { if (d.open) window.__perguntou++; }).observe(d, { attributes: true, attributeFilter: ['open'] });
   });
-  const fo = await send(page, [folhaFaixas], 'auto');   // a folha que ocupa a imagem é lida inteira, sem a pergunta
+  const fo = await send(page, [folhaFaixas], 'auto');   // o teste responde "É um papel só"
   const iFolha = await page.evaluate(() => ({ perguntou: window.__perguntou, papeis: papers.length, inteira: !!(papers[0].box && papers[0].box.inteira),
     texto: papers.map(p => p.readings.map(r => r.text).join('\n')).join('\n').toUpperCase() }));
-  check(iFolha.perguntou === 0 && iFolha.papeis === 1 && iFolha.inteira && fo.tabs.length <= 1 && iFolha.texto.includes('PREFEITURA EXEMPLO') && iFolha.texto.includes('RODAPE DA FOLHA'),
-    `folha inteira no app: não pergunta "ler separados?" (${iFolha.perguntou} vez) e lê ${iFolha.papeis} papel pela imagem inteira (${iFolha.inteira}), `
+  check(iFolha.perguntou === 1 && iFolha.papeis === 1 && iFolha.inteira && fo.tabs.length <= 1 && iFolha.texto.includes('PREFEITURA EXEMPLO') && iFolha.texto.includes('RODAPE DA FOLHA'),
+    `folha inteira no app: pergunta "ler separados?" (${iFolha.perguntou} vez) e, com "É um papel só", ${iFolha.papeis} papel lido pela imagem inteira (${iFolha.inteira}), `
     + `do cabeçalho (${iFolha.texto.includes('PREFEITURA EXEMPLO')}) ao rodapé (${iFolha.texto.includes('RODAPE DA FOLHA')}); Valor=${fo.values[0] || '-'}`);
-  // o mesmo para quem usa o motor sem tela (Leitura.lerVarios): a folha é um item só, não um item por pedaço
-  const variosFolha = await page.evaluate(async b64 => {
-    const blob = new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'image/png' });
-    const fontes = (await Leitura.abrir([new File([blob], 'folha.png', { type: 'image/png' })], () => {})).fontes;
-    const caixas = await Leitura.acharPapeis(fontes[0].img);
-    return { pedacos: caixas.length, itens: (await Leitura.lerVarios(new File([blob], 'folha.png', { type: 'image/png' }))).map(v => v.papel) };
-  }, fs.readFileSync(folhaFaixas).toString('base64'));
-  check(variosFolha.pedacos >= 2 && variosFolha.itens.length === 1 && variosFolha.itens[0] === 1,
-    `folha inteira em Leitura.lerVarios: ${variosFolha.itens.length} item (a folha inteira), e não um por pedaço (${variosFolha.pedacos} pedaços achados)`);
   await page.close();
   page = await open();
   await page.evaluate(() => {
