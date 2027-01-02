@@ -166,6 +166,31 @@ const CASOS = [
   ['Nascimento e emissão na mesma linha: vale a de emissão',
     () => duas('livre', 'FICHA\nNascimento: 12/05/1980 Emissão: 10/03/2026'), r => r.data === '10/03/2026'],
 
+  // ---- Data escrita por extenso (treino de 02/01/2027): a carta, o atestado, o recibo e o contrato fecham com
+  // "Cidade, 10 de março de 2026", e o app não lia essa data
+  ['Atestado que fecha com "Cidade, 10 de março de 2026": a data aparece (hoje falha: fica vazia)',
+    () => duas('atestado', 'ATESTADO\nAtesto que o paciente esteve em consulta.\nCidade Exemplo, 10 de março de 2026\nDr. Fulano de Tal CRM 00000'), r => r.data === '10/03/2026'],
+  ['A linha da data por extenso com a assinatura lida na mesma linha: a data aparece (hoje falha: fica vazia)',
+    () => duas('livre', 'DECLARAÇÃO\nDeclaro para os devidos fins.\nCidade Exemplo, 5 de fevereiro de 2026 Fulano de Tal'), r => r.data === '05/02/2026'],
+  ['"1º de abril de 2026" é o dia primeiro (hoje falha: fica vazia)',
+    () => duas('livre', 'DECLARAÇÃO\nDeclaro para os devidos fins.\nCidade Exemplo, 1º de abril de 2026'), r => r.data === '01/04/2026'],
+  ['O mês por extenso com uma letra trocada pela leitura ("margo") ainda vale (hoje falha: fica vazia)',
+    () => duas('livre', 'DECLARAÇÃO\nDeclaro para os devidos fins.\nCidade Exemplo, 10 de margo de 2026'), r => r.data === '10/03/2026'],
+  ['Carta que cita uma data em números no meio do texto e fecha com a data por extenso: vale a do fecho (hoje falha: mostra a do meio)',
+    () => duas('livre', 'Prezado senhor,\nconforme a visita de 02/03/2026 segue o combinado.\nCidade Exemplo, 10 de março de 2026\nFulano de Tal'), r => r.data === '10/03/2026'],
+  ['Mês que pode ser junho ou julho ("jumho"): não é adivinhado, fica sem data',
+    () => duas('livre', 'DECLARAÇÃO\nDeclaro para os devidos fins.\nCidade Exemplo, 10 de jumho de 2026'), r => r.data === ''],
+  ['A data de uma lei citada no texto não é a data do papel',
+    () => duas('livre', 'CONTRATO\nnos termos da Lei nº 0.000, de 11 de setembro de 1990, as partes combinam o que segue.'), r => r.data === ''],
+  ['"Nascido em 12 de maio de 1980" não é a data do papel: vale a do fecho',
+    () => duas('livre', 'DECLARAÇÃO\nFulano de Tal, nascido em 12 de maio de 1980, declara o que segue.\nCidade Exemplo, 10 de março de 2026'), r => r.data === '10/03/2026'],
+  ['Papel que só tem a data de nascimento por extenso fica sem data',
+    () => duas('livre', 'FICHA\nFulano de Tal, nascido em 12 de maio de 1980, declara o que segue.'), r => r.data === ''],
+  ['A data com rótulo ("Data de emissão: 05/03/2026") continua ganhando de uma data por extenso no meio de uma frase',
+    () => duas('livre', 'RELATÓRIO\nData de emissão: 05/03/2026\nO serviço começou no dia 10 de fevereiro de 2026 e terminou bem depois do previsto pela equipe.'), r => r.data === '05/03/2026'],
+  ['"Maio" dentro de uma frase sem ano não vira data',
+    () => duas('livre', 'AVISO\nAs 10 de maio de cada ano as portas fecham mais cedo.'), r => r.data === ''],
+
   // ---- Tela do app do banco (treino de 02/01/2027): o valor fica sozinho na linha, em letra grande, e o "R$" dele sai
   // como símbolo numa das leituras; o valor ficava em dúvida com o número certo lido duas vezes
   ['Tela de boleto pago: o valor com "R$" numa leitura e sozinho na linha, com o "R$" ilegível, na outra: o valor aparece (hoje falha: fica em dúvida)',
