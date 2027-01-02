@@ -61,7 +61,10 @@ Leitura.registrarLeitor({
     // digit; this one first: a slip lying on a cupom (same purchase) also has the cupom's 15-digit
     // "Protocolo de autorização", which is not the slip's authorization
     const alfa = textUpper.match(/\bAUT(?:O|H|ORIZA[CÇ][AÃ]O)?(?:\s?P)?\s*[:=]\s*([A-Z0-9]{6})\b/);
-    const authMatch = textUpper.match(/(?<!PROTOCOLO DE )\bAUT(?:H|ORIZA[CÇ][AÃ]O)?\s*[:=.]?\s*(\d{5,12})(?!\d)/);
+    // (the cupom's "PROTOCOLO DE AUTORIZAÇÃO" is left out by the text before the match, not by a lookbehind in the
+    // expression: Safari before 16.4 cannot parse one, and this whole file failed to load there)
+    const authMatch = [...textUpper.matchAll(/\bAUT(?:H|ORIZA[CÇ][AÃ]O)?\s*[:=.]?\s*(\d{5,12})(?!\d)/g)]
+      .find(m => !textUpper.slice(0, m.index).endsWith('PROTOCOLO DE '));
     if (alfa && /\d/.test(alfa[1])) fieldsMap['Autorização'] = alfa[1];
     else if (authMatch) fieldsMap['Autorização'] = authMatch[1];
 

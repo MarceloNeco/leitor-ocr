@@ -109,13 +109,27 @@
 
   /* ---------- Os pedaços de uma linha: datas e valores ---------- */
 
+  // Os achados de uma expressão em s, menos os que vêm logo depois de um caractere de `antes` (a data colada num
+  // número ou numa barra, o valor que é o fim de outro número). Faz o papel do "olhar para trás" no começo da
+  // expressão, que o Safari anterior ao 16.4 não entende: com ele este arquivo inteiro não carregava no iPhone antigo.
+  // Depois de um achado recusado a busca recomeça no caractere seguinte, como o navegador faria
+  function achados(s, re, antes) {
+    const lista = [];
+    re.lastIndex = 0;
+    for (let m; (m = re.exec(s));) {
+      if (m.index && antes.test(s[m.index - 1])) re.lastIndex = m.index + 1;
+      else lista.push(m);
+    }
+    return lista;
+  }
+
   const MESES = { JAN: 1, FEV: 2, MAR: 3, ABR: 4, MAI: 5, JUN: 6, JUL: 7, AGO: 8, SET: 9, OUT: 10, NOV: 11, DEZ: 12 };
   const MES = 'JAN(?:EIRO)?|FEV(?:EREIRO)?|MAR(?:[CÇ]O)?|ABR(?:IL)?|MAI(?:O)?|JUN(?:HO)?|JUL(?:HO)?|AGO(?:STO)?|SET(?:EMBRO)?|OUT(?:UBRO)?|NOV(?:EMBRO)?|DEZ(?:EMBRO)?';
   // "15/10/2026", "15/10/26", "15/10", "15.10.2026", "2026-10-15", "15 OUT", "15/out/2026", "15 de outubro de 2026"
-  const DATA = new RegExp(`(?<![\\d/])(?:(\\d{4})-(\\d{2})-(\\d{2})|(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}|\\d{2}))?|(\\d{1,2})[.-](\\d{1,2})[.-](\\d{4})|(\\d{1,2})(?:\\s?/\\s?|\\s(?:DE\\s)?)(${MES})(?![A-Za-zÀ-ÿ])\\.?(?:(?:\\s?/\\s?|\\s(?:DE\\s)?)(\\d{4}))?)(?![\\d/])`, 'gi');
+  const DATA = new RegExp(`(?:(\\d{4})-(\\d{2})-(\\d{2})|(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}|\\d{2}))?|(\\d{1,2})[.-](\\d{1,2})[.-](\\d{4})|(\\d{1,2})(?:\\s?/\\s?|\\s(?:DE\\s)?)(${MES})(?![A-Za-zÀ-ÿ])\\.?(?:(?:\\s?/\\s?|\\s(?:DE\\s)?)(\\d{4}))?)(?![\\d/])`, 'gi');
 
   function datas(s) {
-    return [...s.matchAll(DATA)].map(m => {
+    return achados(s, DATA, /[\d/]/).map(m => {
       const [d, mes, a] = m[1] ? [m[3], m[2], m[1]] : m[4] ? [m[4], m[5], m[6]] : m[7] ? [m[7], m[8], m[9]] : [m[10], MESES[m[11].slice(0, 3).toUpperCase().replace('Ç', 'C')], m[12]];
       const dia = +d, mm = +mes;
       if (!(dia >= 1 && dia <= 31 && mm >= 1 && mm <= 12)) return null;
@@ -126,13 +140,13 @@
   // "1.234,56", "1234,56" e "1,234.56" (conta em dólar), com R$/US$, com sinal
   // antes (-, +, — da leitura da foto) ou depois ("12,00-"), D ou C depois, ou
   // entre parênteses. Porcentagem não é valor.
-  const NUMERO = /(?<![\d.,])(\d{1,3}(?:([.,])\d{3})+|\d+)([.,])(\d{2})(?!\d)(?!\s?%)/g;
+  const NUMERO = /(\d{1,3}(?:([.,])\d{3})+|\d+)([.,])(\d{2})(?!\d)(?!\s?%)/g;
   const MOEDAS = { 'R$': 'BRL', 'US$': 'USD', 'U$': 'USD', '€': 'EUR', '£': 'GBP' };
   const CODIGOS = /^(USD|BRL|EUR|GBP|CAD|AUD|CHF|JPY)\b/;
 
   function valores(s) {
     const lista = [];
-    for (const m of s.matchAll(NUMERO)) {
+    for (const m of achados(s, NUMERO, /[\d.,]/)) {
       if (m[2] && m[2] === m[3]) continue;
       const fimNum = m.index + m[0].length;
       const antes = s.slice(Math.max(0, m.index - 10), m.index).match(/(\(\s?)?(?:([-+−–—]+)(\s*))?(?:(R\$|US\$|U\$|€|£)\s?)?(?:([-+−–—]+)(\s*))?$/);
