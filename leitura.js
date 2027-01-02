@@ -184,24 +184,37 @@
     // texto de todas as páginas juntas (a página das compras de uma fatura,
     // sozinha, parece um extrato; a de simulação, um comprovante com valor).
     // A página com um boleto (valor conferido pelo código) continua boleto.
-    // O PDF de um laudo de exame também é um documento só, mas só a página que sozinha não é nada (a do cabeçalho
-    // com as figuras, a das assinaturas) fica com o tipo do laudo: a nota ou a receita que vierem no mesmo arquivo
-    // continuam a ser o que são.
-    const LAUDOS = ['exame-imagem', 'resultado-exame'];
     if (o.tipo === 'auto') [...new Set(papeis.filter(p => p.fonte.formato === 'pdf').map(p => p.fonte.arquivo))].forEach(nome => {
       const paginas = papeis.filter(p => p.fonte.formato === 'pdf' && p.fonte.arquivo === nome);
       const tipo = paginas.length > 1 && L.texto.detectDocType(paginas.flatMap(p => p.readings));
-      const laudo = LAUDOS.includes(tipo);
-      if (!tipo || !(laudo || L.tipo(tipo).leitor === 'extrato')) return;
-      paginas.forEach(p => { const t = L.tipo(p.tipo); if (laudo ? p.tipo === 'livre' : !(t.exato && t.exato(p.readings, p.codes))) p.tipo = tipo; });
+      if (!tipo || L.tipo(tipo).leitor !== 'extrato') return;
+      paginas.forEach(p => { const t = L.tipo(p.tipo); if (!(t.exato && t.exato(p.readings, p.codes))) p.tipo = tipo; });
     });
+    // O laudo de exame em PDF: a página de baixo entra no papel da de cima só quando continua o mesmo laudo. Ela não
+    // pode trazer outro paciente nem outra data (juntar perderia a data do segundo exame, e misturaria duas pessoas);
+    // e, se sozinha não é nada (a das figuras, a das assinaturas, a que só traz a conclusão), não pode trazer dinheiro
+    // e tem de repetir o cabeçalho de cima (três linhas iguais) ou seguir com palavras de laudo. A nota, a receita e a
+    // carta que vierem no mesmo arquivo continuam a ser o que são
+    const LAUDOS = ['exame-imagem', 'resultado-exame'];
+    const linhasDe = q => q.fonte.texto.toUpperCase().split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(x => x.length > 3);
+    const diaDe = q => (L.resultado(q).fields.find(f => f.key === 'Data') || {}).val;
+    const continuaLaudo = (a, p) => {
+      const deCima = new Set(linhasDe(a)), deBaixo = linhasDe(p);
+      if (deBaixo.some(x => /^(?:PACIENTE|NOME(?: D[OA] PACIENTE)?\s*:)/.test(x) && !deCima.has(x))) return false;
+      const diaCima = diaDe(a), diaBaixo = diaDe(p);
+      if (diaCima && diaBaixo && diaCima !== diaBaixo) return false;
+      if (p.tipo === a.tipo) return true;
+      return p.tipo === 'livre' && !/R\$|\bREAIS\b/i.test(p.fonte.texto)
+        && (deBaixo.filter(x => deCima.has(x)).length >= 3 || p.fonte.texto.toUpperCase().search(L.tipo(a.tipo).sinais) >= 0);
+    };
     // As páginas com texto de um PDF de fatura ou extrato viram um papel só:
-    // o total fica numa página e as compras em outras. As de um laudo de exame também
+    // o total fica numa página e as compras em outras. As de um laudo de exame, quando continuam o mesmo laudo
     const juntos = [];
     papeis.forEach(p => {
       const a = juntos[juntos.length - 1];
-      const junta = q => q && q.fonte.formato === 'pdf' && q.fonte.texto && (L.tipo(q.tipo).leitor === 'extrato' || LAUDOS.includes(q.tipo));
-      if (junta(a) && junta(p) && a.fonte.arquivo === p.fonte.arquivo && a.tipo === p.tipo) {
+      const comTexto = q => q && q.fonte.formato === 'pdf' && q.fonte.texto;
+      const mesmoArquivo = comTexto(a) && comTexto(p) && a.fonte.arquivo === p.fonte.arquivo;
+      if (mesmoArquivo && (L.tipo(a.tipo).leitor === 'extrato' ? a.tipo === p.tipo : LAUDOS.includes(a.tipo) && continuaLaudo(a, p))) {
         const inicio = a.fonte.texto.split('\n').length;
         const fonte = Object.assign({}, a.fonte, {
           texto: a.fonte.texto + '\n' + p.fonte.texto, nome: a.fonte.nome.replace(/,? ?[Pp]ágina \d+$/, ''),

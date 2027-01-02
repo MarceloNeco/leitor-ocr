@@ -155,9 +155,10 @@
   // most signs, or a card slip.
   // Quantos sinais de um tipo o papel tem. O tipo pode dizer quais marcas são só dele ("proprios"): sem nenhuma
   // delas as palavras comuns ("rede", "serviço", "paciente", "agência") não contam, por mais que se repitam (o app
-  // relê o mesmo papel de 2 a 6 vezes e soma tudo, e uma palavra comum repetida virava três sinais)
+  // relê o mesmo papel de 2 a 6 vezes e soma tudo, e uma palavra comum repetida virava três sinais). Quando o tipo
+  // dá uma lista de marcas, o papel precisa de todas (o laudo de exame de imagem: o nome do exame e uma seção)
   const igual = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
-  const pontos = (text, t) => (t.proprios && text.search(t.proprios) < 0) ? 0 : (text.match(t.sinais) || []).length;
+  const pontos = (text, t) => [].concat(t.proprios || []).some(p => text.search(p) < 0) ? 0 : (text.match(t.sinais) || []).length;
   // A mesma marca própria em duas leituras do papel (na única, quando só há uma): a marca foi lida de verdade,
   // não é engano de uma leitura
   function proprioFirme(textos, t) {
