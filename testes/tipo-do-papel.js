@@ -192,6 +192,15 @@ const CASOS = [
   ['Página de laudo que fala em "manipulação" de uma cirurgia, com paciente e CRM, não é receita (hoje falha: cai em receita)', 'livre',
     'Paciente: Beltrano Exemplo\nData do exame: 10/03/2026\nAlterações pós-operatórias relacionadas à manipulação cirúrgica prévia.\n' +
     'Demais estruturas preservadas.\nDr. Sicrano Exemplo CRM 00000'],
+  ['Laudo com o nome das seções sozinho na linha, sem dois-pontos, é exame de imagem (hoje falha: cai em texto livre)', 'exame-imagem',
+    'CLÍNICA EXEMPLO\nPaciente: Beltrano Exemplo\nData do exame: 10/03/2026\nULTRASSONOGRAFIA COM DOPPLER DAS CARÓTIDAS\nINDICAÇÃO\nRotina.\nANÁLISE\n' +
+    'Artérias de calibre e trajeto habituais, com fluxo de padrão habitual.\nCONCLUSÃO\nExame dentro da normalidade.\nDr. Sicrano Exemplo CRM 00000'],
+  ['Laudo curto de colonoscopia é exame de imagem (hoje falha: cai em texto livre)', 'exame-imagem',
+    'COLONOSCOPIA\nPaciente: Beltrano Exemplo\nPreparo adequado.\nAparelho introduzido até o ceco.\nMucosa de aspecto normal em todos os segmentos.\n' +
+    'CONCLUSÃO\nExame normal.\nDr. Sicrano Exemplo CRM 00000'],
+  ['Carta em que "análise" e "conclusão" caem no fim de uma linha do texto corrido não é laudo', 'livre',
+    'Prezado doutor,\nencaminho o paciente Beltrano Exemplo, que fez uma tomografia e aguarda a sua análise\ndo caso para chegarmos a uma conclusão\n' +
+    'sobre o tratamento. Data do exame: 10/03/2026.\nAtenciosamente, Dr. Fulano de Tal CRM 00000'],
   // guardas: o que hoje funciona tem de continuar funcionando
   ['Pedido de exame de imagem continua pedido, não vira laudo', 'pedido-exame',
     'PEDIDO DE EXAME\nPaciente: Beltrano Exemplo\nSolicito:\nUltrassonografia de abdome total com Doppler\nTomografia de tórax sem contraste\n' +
