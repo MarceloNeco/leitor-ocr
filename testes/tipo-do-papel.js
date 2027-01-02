@@ -265,6 +265,8 @@ const CASOS = [
     PAC + 'Fígado de ecotextura homogênea e contornos regulares.\nVesícula de paredes finas.\nConclusão: exame normal.' + DR],
   ['Laudo com espaço antes dos dois-pontos da seção é exame de imagem (hoje falha: cai em texto livre)', 'exame-imagem',
     'ULTRASSONOGRAFIA DO ABDOME\n' + PAC + 'Análise : fígado de contornos regulares\nImpressão : normal\nComentários : nenhum' + DR],
+  ['Página de laudo de endoscopia sem o nome do exame ("mucosa" é termo de laudo) é exame de imagem (hoje falha: cai em texto livre)', 'exame-imagem',
+    PAC + 'Esôfago de calibre e mucosa normais.\nEstômago com mucosa íntegra.\nConclusão: exame normal.' + DR],
   // 3) O papel que só cita o exame não é laudo: falta a seção de laudo no começo de uma linha
   ['Confirmação de agendamento que fala do laudo ("o laudo fica pronto") não é laudo (hoje falha: vira exame)', 'livre',
     'CONFIRMAÇÃO DE AGENDAMENTO\n' + PAC + 'Ressonância magnética do joelho\nData do exame: 12/03/2026\nO laudo fica pronto em 3 dias. Retire o laudo na recepção.'],
@@ -339,6 +341,8 @@ const PDFS = [
     [ULTRASSOM(BELTRANO, DIA), 'CLÍNICA EXEMPLO DE IMAGEM\nRECIBO\nRecebi de Beltrano Exemplo R$ 300,00\n12/03/2026'], ['exame-imagem:1', '?:2']],
   ['Página que repete o cabeçalho da clínica mas traz dinheiro não entra no laudo (hoje falha: vira um papel)',
     [ULTRASSOM(BELTRANO, DIA), CAB(BELTRANO, DIA) + 'Recebemos a importância de R$ 300,00 pelo exame acima.'], ['exame-imagem:1', '?:2']],
+  ['Laudo e, na página seguinte, uma folha de orientações sem cabeçalho nem palavra de laudo: dois papéis (hoje falha: vira um papel)',
+    [ULTRASSOM(BELTRANO, DIA), 'ORIENTAÇÕES\nBeba bastante água.\nEvite esforço por dois dias.'], ['exame-imagem:1', '?:2']],
   ['Laudo e a nota fiscal da clínica na página seguinte: dois papéis, e a nota com o valor (hoje falha: um papel, sem valor)',
     [ULTRASSOM(BELTRANO, DIA), NOTA_CLINICA], ['exame-imagem:1', 'nfce:2'], { valor: [null, 900] }],
   ['Laudo e o relatório de outro médico, de outra data: dois papéis (hoje falha: vira um papel)',
