@@ -77,6 +77,9 @@ const PERTO = (() => {
 const PIX_COM = (antes, data) => 'Comprovante de Pix\n' + antes + '\nValor R$ 150,00\n' + data + ' às 14:22\nQuem recebeu\nFulano Exemplo';
 const TELA_JUROS = doc => 'pagamento realizado\n& 512,00\nvalor pago via boleto\n' + doc + '\njuros 32,00\nrealizado em\n09/03/2026';
 
+// nota fiscal com uma chave de acesso inventada (CNPJ de zeros, emissão em março de 2019, dígito verificador certo)
+const NOTA_COM_CHAVE = data => 'DANFE\nDocumento Auxiliar da Nota Fiscal Eletrônica\nCHAVE DE ACESSO\n3519 0300 0000 0000 0000 5500 1000 0001 2310 0000 0008\nDATA DA EMISSÃO ' + data + '\nVALOR TOTAL DA NOTA 35,00';
+
 // um campo qualquer do papel (os casos do canhoto olham a autorização)
 const campoDe = (tipo, chave, ...textos) => {
   const r = L.texto.buildResult(textos.map((t, i) => leitura(t, i + 1)), tipo, [], 0, [], []);
@@ -395,7 +398,23 @@ const CASOS = [
   ['Com "usar a IA sozinho", o recibo e o orçamento sem valor não vão sozinhos para a IA; o canhoto sem valor continua indo e a OS de oficina nunca vai (hoje falha)',
     () => { const t = 'RECIBO\nRecebi de Fulano de Tal\nReferente a consulta';
       return L.ia.vaiSozinho ? ['recibo', 'orcamento', 'cartao', 'os_oficina'].map(tipo => L.ia.vaiSozinho(tipo, L.texto.buildResult([leitura(t, 1), leitura(t, 2)], tipo, [], 0, [], []))) : 'sem a função'; },
-    r => JSON.stringify(r) === '[false,false,true,false]']
+    r => JSON.stringify(r) === '[false,false,true,false]'],
+
+  // ---- Treino, segunda rodada (0.9.24)
+  ['Canhoto com o valor na linha "CREDITO PARCELADO": é o valor da compra (hoje falha: a linha era pulada por causa de "parcela")',
+    () => duas('cartao', 'VIA CLIENTE\nSAO PAULO SP\nCREDITO PARCELADO 1.250,00\nNSU 000000'), r => r.valor === 1250],
+  ['Canhoto com o valor de cada parcela ("3 PARCELAS DE", "PARCELADO EM 3 VEZES DE"): continua sem virar o valor da compra',
+    () => duas('cartao', 'VIA CLIENTE\n3 PARCELAS DE 50,00\nPARCELADO EM 3 VEZES DE 50,00\nVALOR: 150,00\nNSU 000000'), r => r.valor === 150 && !r.opcoes.includes(50)],
+  ['Canhoto com "CREDITO PARCELADO 3X50,00", sem espaço: 50,00 é a parcela, não a compra',
+    () => duas('cartao', 'VIA CLIENTE\nCREDITO PARCELADO 3X50,00\nNSU 000000'), r => r.valor === null && !r.opcoes.includes(50)],
+  ['Declaração com "Emitido em" e a data por extenso: é a data do papel (hoje falha)',
+    () => duas('livre', 'DECLARAÇÃO\nDeclaro o que segue.\nEmitido em 10 de março de 2026'), r => r.data === '10/03/2026'],
+  ['Ata com "assembleia realizada em" e a data por extenso: é a data do papel (hoje falha)',
+    () => duas('livre', 'ATA DA ASSEMBLEIA REALIZADA EM 10 DE MARÇO DE 2026\nOs presentes aprovaram as contas.'), r => r.data === '10/03/2026'],
+  ['Nota fiscal antiga com a chave de acesso lida certa e a data numa leitura só: o ano e o mês da data são os da chave (hoje falha: o ano vira o atual)',
+    () => ler('nfce', NOTA_COM_CHAVE('12/03/2019'), NOTA_COM_CHAVE('')), r => r.data === '12/03/2019'],
+  ['A mesma nota com a data lida num mês que não é o da chave: a data fica vazia, não inventada (hoje falha)',
+    () => duas('nfce', NOTA_COM_CHAVE('12/08/2019')), r => r.data === '']
 ];
 
 let falhas = 0, certos = 0;
