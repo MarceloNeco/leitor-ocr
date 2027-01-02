@@ -144,6 +144,14 @@ const CASOS = [
   ['Comprovante de transferência entre contas, sem a palavra Pix, que diz como vai aparecer "no extrato" (hoje falha: cai em extrato)', 'transferencia',
     'resumo da transferência\nnome CPF/CNPJ\nBeltrano Exemplo 000.000.000-00\nbanco/instituição tipo de conta agência conta\nBanco Exemplo S/a corrente 0001 12345-6\n' +
     'valor transferido\nR$ 150,00\nidentificação no extrato\nobra\ntransferência efetuada em:\n10/03/2026 às 19:48:58h via Internet\nautenticação\n0A1B2C3D4E5F\nControle (CTRL)\n000000000000000', 2],
+  ['Comprovante de transferência do app do banco que só diz "data da transferência", de/para e autenticação (hoje falha: cai em texto livre)', 'transferencia',
+    'valor\nR$ 1.250,00\ndata da transferência\n05/03/2024\nde\nFulano de Tal\nagência 0001 conta 12345-6\npara\nBeltrana de Tal\nagência 0002 conta 7654321-0\n' +
+    'identificação no extrato\nTRF 0001.12345-6 Beltrana\nautenticação\n0A1B2C3D4E5F0A1B2C3D4E5F', 2],
+  ['O mesmo comprovante sem agência nem conta: "data da transferência" e autenticação bastam (hoje falha: cai em texto livre)', 'transferencia',
+    'comprovante\nver mais\nvalor\nR$ 12.500,00\ndata da transferência\n05/03/2024\nde\nFulano de Tal\npara\nEmpresa Exemplo Ltda\nautenticação\n0A1B2C3D4E5F0A1B2C3D4E5F', 2],
+  ['Contrato que fala da "data da transferência" do imóvel no meio do texto continua texto livre', 'livre',
+    'CONTRATO DE COMPRA E VENDA\nAs partes acima qualificadas ajustam o que segue.\nCláusula 1: o vendedor entrega as chaves na data da transferência do imóvel.\n' +
+    'Cláusula 2: as despesas de cartório correm por conta do comprador.\nCláusula 3: fica eleito o foro da comarca de Exemplo.', 2],
   ['Comprovante de Pix que também diz "comprovante de pagamento" e "valor pago" continua transferência', 'transferencia',
     'Comprovante de pagamento\nPix enviado\nValor pago R$ 150,00\nData do pagamento 10/03/2026\nQuem recebeu\nPadaria Exemplo Ltda\nChave Pix 00.000.000/0001-00\n' +
     'Instituição Banco Exemplo\nQuem pagou\nFulano de Tal\nID da transação E000000002026', 2],

@@ -45,6 +45,8 @@ const VELHA = (() => {
 })();
 const CUPOM_DE = data => CUPOM.replace('10/03/2026', data);
 const PIX_DE = data => 'BANCO EXEMPLO\nComprovante de transferência Pix\nValor R$ 150,00\nData do pagamento ' + data + '\nQuem recebeu\nNome: Fulano Exemplo\nID da transação E000';
+// o comprovante de transferência do app do banco: "valor" numa linha, o valor na de baixo, depois a data e de/para
+const COMPROVANTE_TRANSF = valor => 'valor\n' + valor + '\ndata da transferência\n05/03/2024\nde\nFulano de Tal\nagência 0001 conta 12345-6\npara\nBeltrana de Tal\nagência 0002 conta 7654321-0\nautenticação\n0A1B2C3D4E5F0A1B2C3D4E5F';
 // a tela do app do banco depois de pagar um boleto: o valor sozinho na linha, em letra grande, e o rótulo embaixo
 const TELA_BANCO = valor => 'pagamento realizado\n' + valor + '\nvalor pago via boleto\npara\nCondomínio Exemplo\nde\nFulano de Tal\nrealizado em\n09/03/2026 às 17:02:12\nver comprovante';
 // o texto que veio de um arquivo (PDF com texto): exato, uma leitura só
@@ -190,6 +192,12 @@ const CASOS = [
     () => duas('livre', 'RELATÓRIO\nData de emissão: 05/03/2026\nO serviço começou no dia 10 de fevereiro de 2026 e terminou bem depois do previsto pela equipe.'), r => r.data === '05/03/2026'],
   ['"Maio" dentro de uma frase sem ano não vira data',
     () => duas('livre', 'AVISO\nAs 10 de maio de cada ano as portas fecham mais cedo.'), r => r.data === ''],
+
+  // ---- Comprovante de transferência do app do banco (treino de 02/01/2027): "valor" numa linha, o valor na de baixo
+  ['Comprovante de transferência com "valor" em cima e o valor embaixo: sai o valor e a data da transferência',
+    () => ler('transferencia', COMPROVANTE_TRANSF('R$ 1.250,00'), COMPROVANTE_TRANSF('R$ 1.250,00')), r => r.valor === 1250 && r.data === '05/03/2024'],
+  ['O mesmo comprovante com o valor lido diferente nas duas leituras: o valor fica vazio',
+    () => ler('transferencia', COMPROVANTE_TRANSF('R$ 1.250,00'), COMPROVANTE_TRANSF('R$ 1.280,00')), r => r.valor === null],
 
   // ---- Tela do app do banco (treino de 02/01/2027): o valor fica sozinho na linha, em letra grande, e o "R$" dele sai
   // como símbolo numa das leituras; o valor ficava em dúvida com o número certo lido duas vezes
