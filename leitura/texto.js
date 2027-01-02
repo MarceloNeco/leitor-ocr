@@ -264,10 +264,24 @@
   // uma letra trocada pela leitura ("0UT"), se só um mês serve ("JU?" não: junho ou julho). Só com barra ou
   // traço: com pontos é pedaço de CNPJ ou de número de lei
   const MESES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
-  function mesEmNumero(texto) {
+  // A data por extenso ("10 de março de 2026", no fecho da carta, do atestado, do recibo e do contrato) vira
+  // "10/03/2026". O nome do mês vale com uma letra trocada pela leitura, se só um mês serve. Fica como está a data
+  // de uma lei citada na linha e a de nascimento ("nascido em..."). extenso (um Set, opcional) recebe as datas
+  // por extenso que abrem a linha ou vêm logo depois da cidade: é a linha da data do papel (ver parseDocument)
+  const NOMES = ['JANEIRO', 'FEVEREIRO', 'MARCO', 'ABRIL', 'MAIO', 'JUNHO', 'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'];
+  const SEM_DATA = /\b(?:LEI|DECRETO|RESOLU[CÇ][AÃ]O|PORTARIA|MEDIDA PROVIS[OÓ]RIA|INSTRU[CÇ][AÃ]O NORMATIVA)\b|\bNASCID[OA]\b[^\n]{0,12}$|\bNASCIMENTO\b[^\n]{0,12}$/;
+  function mesEmNumero(texto, extenso = null) {
     return texto.replace(/\b(\d{2})([\/-])([A-Z0-9]{3})\2(\d{2}|\d{4})\b/g, (tudo, d, sep, m, a) => {
       const serve = MESES.includes(m) ? [m] : MESES.filter(mes => [0, 1, 2].filter(i => mes[i] === m[i]).length === 2);
       return serve.length === 1 ? `${d}/${String(MESES.indexOf(serve[0]) + 1).padStart(2, '0')}/${a}` : tudo;
+    }).replace(/(^|[^\d\/.,-])(\d{1,2})[º°]?\s+DE\s+([A-ZÇ]{4,9})\s+DE\s+(\d{4})(?!\d)/g, (tudo, antes, d, m, a, pos, inteiro) => {
+      const nome = m.replace('Ç', 'C');
+      const serve = NOMES.includes(nome) ? [nome] : NOMES.filter(n => n.length === nome.length && [...n].filter((c, i) => c !== nome[i]).length === 1);
+      const linha = inteiro.slice(inteiro.lastIndexOf('\n', pos) + 1, pos) + antes;
+      if (serve.length !== 1 || SEM_DATA.test(linha)) return tudo;
+      const data = `${d.padStart(2, '0')}/${String(NOMES.indexOf(serve[0]) + 1).padStart(2, '0')}/${a}`;
+      if (extenso && /^[^\d\n]{0,40}$/.test(linha)) extenso.add(data);
+      return antes + data;
     });
   }
 
@@ -582,7 +596,8 @@
     const velhas = new Set();                  // as datas de papel de dinheiro com ano de mais de cinco anos atrás, como escritas
     const dateRe = /\b(\d{2})[\/\.-](\d{2})[\/\.-](\d{2,4})\b/g;
     // "05. 03. 2026" (ponto e espaço, como nos papéis de fora): a mesma data sem os espaços
-    const textDatas = mesEmNumero(textUpper).replace(/\b(\d{2})\s?([\/.])\s?(\d{2})\s?\2\s?(\d{4})\b/g, '$1$2$3$2$4');
+    const fecho = new Set();
+    const textDatas = mesEmNumero(textUpper, fecho).replace(/\b(\d{2})\s?([\/.])\s?(\d{2})\s?\2\s?(\d{4})\b/g, '$1$2$3$2$4');
     let dm;
     while ((dm = dateRe.exec(textDatas)) !== null) {
       let yr = dm[3];
@@ -612,7 +627,7 @@
       const antes = line.slice(0, dm.index - lineStart);
       const acima = textDatas.slice(textDatas.lastIndexOf('\n', lineStart - 2) + 1, Math.max(0, lineStart - 1));
       if (NASCIMENTO.test(antes) || (/^\W*$/.test(antes) && NASCIMENTO.test(acima))) continue;
-      dates[key] = (dates[key] || 0) + (/EMISS|\bDATA\b|COMPRA|VENDA|PAGAMENTO/.test(line) ? 2 : 1);
+      dates[key] = (dates[key] || 0) + (/EMISS|\bDATA\b|COMPRA|VENDA|PAGAMENTO/.test(line) || fecho.has(`${dm[1]}/${dm[2]}/${yr}`) ? 2 : 1);
     }
     const dateKeys = Object.keys(dates).sort((a, b) => dates[b] - dates[a]);
     if (dateKeys.length) fieldsMap['Data'] = dateKeys[0];
